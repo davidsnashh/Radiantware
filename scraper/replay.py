@@ -17,6 +17,7 @@ PLANNED lists the analyzers that are meant to follow.
 from __future__ import annotations
 
 import os
+import re
 import sys
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
@@ -28,6 +29,8 @@ from .exceptions import TrackerError
 
 # Guides name both endings for the game's replay files.
 REPLAY_SUFFIXES = (".vrf", ".dem")
+# Links followed one into the next before a path is given up on.
+_MAX_HOPS = 8
 LOCAL_ONLY = (
     "Replays are local only. A replay exists on the computer of a player who was in the "
     "match and downloaded it in the game, and nowhere else. Other players' replays cannot "
@@ -159,8 +162,45 @@ def default_folder() -> Path | None:
     return Path(local) / "VALORANT" / "Saved" / "Demos"
 
 
+def _on_another_computer(path: str) -> bool:
+    """A network path such as \\\\server\\share. Looking at one sends the user's login there.
+
+    \\\\?\\C:\\ and \\\\.\\C:\\ are local paths written the long way.
+    """
+    text = path.replace("/", "\\")
+    return text.startswith("\\\\") and not re.match(r"\\\\[?.]\\[A-Za-z]:", text)
+
+
+def _is_link(path: Path) -> bool:
+    return path.is_symlink() or bool(getattr(path, "is_junction", lambda: False)())
+
+
+def leads_elsewhere(path: Path, *, hops: int = 0) -> bool:
+    """Whether a path, or a link anywhere along it, leads to another computer.
+
+    Links are read, not followed, so nothing is sent anywhere to find out. The
+    folders are looked at from the top down for the same reason.
+    """
+    if _on_another_computer(str(path)) or hops > _MAX_HOPS:
+        return True
+    for part in (*reversed(path.parents), path):
+        try:
+            if not _is_link(part):
+                continue
+            target = Path(os.readlink(part))
+        except (OSError, ValueError):
+            # Not there or not readable. Looking further would not reach anywhere.
+            return False
+        if not target.is_absolute():
+            target = part.parent / target
+        return leads_elsewhere(target / path.relative_to(part), hops=hops + 1)
+    return False
+
+
 def _replay_file(path: Path) -> ReplayFile | None:
     try:
+        if leads_elsewhere(path):
+            return None
         info = path.stat()
         usable = path.is_file()
     except (OSError, ValueError):
@@ -171,7 +211,7 @@ def _replay_file(path: Path) -> ReplayFile | None:
 
 def find_replays(folder: Path | None) -> list[ReplayFile]:
     """The replay files in a folder, newest first."""
-    if folder is None or not folder.is_dir():
+    if folder is None or leads_elsewhere(folder) or not folder.is_dir():
         return []
     try:
         inside = list(folder.iterdir())
@@ -184,13 +224,21 @@ def find_replays(folder: Path | None) -> list[ReplayFile]:
 
 def open_replay(path: str) -> ReplayFile:
     """Check that a path names a replay file on this computer."""
-    shown = path if len(path) <= 200 else f"{path[:200]}..."
+    typed = path.strip()
+    if len(typed) > 1 and typed[0] == typed[-1] and typed[0] in "'\"":
+        # Pasted with the quotes a terminal or a file manager puts around a path.
+        typed = typed[1:-1].strip()
+    shown = typed if len(typed) <= 200 else f"{typed[:200]}..."
     endings = " or ".join(REPLAY_SUFFIXES)
+    if _on_another_computer(typed):
+        raise ReplayError(f"'{shown}' is on another computer. {LOCAL_ONLY}")
     try:
-        # resolve() so that the answer names the file in full, whatever was typed.
-        chosen = Path(path).expanduser().resolve()
+        # absolute() and not resolve(), so that a link keeps the name it is listed under.
+        chosen = Path(typed).expanduser().absolute()
     except (OSError, RuntimeError, ValueError) as exc:
         raise ReplayError(f"'{shown}' is not a path that can be used: {exc}") from exc
+    if leads_elsewhere(chosen):
+        raise ReplayError(f"'{shown}' leads to another computer. {LOCAL_ONLY}")
     if chosen.suffix.lower() not in REPLAY_SUFFIXES:
         raise ReplayError(
             f"'{shown}' is not a replay file. Replay files end in {endings}. {LOCAL_ONLY}"

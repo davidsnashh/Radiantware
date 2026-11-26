@@ -83,6 +83,12 @@ _MAX_PROFILES = 3
 # it waits for one when nothing says how long a request can take.
 _TURN_POLL = 0.1
 _TURN_TIMEOUT = 60.0
+# How long a copy that has just made a request stands back while others are about, so
+# that a waiting copy can take the turn first, and what counts as about.
+_STEP_BACK = 3.5 * _TURN_POLL
+_ACTIVE_WINDOW = 60.0
+# Added to the longest a request can take, for what the estimate leaves out.
+_TURN_SLACK = 60.0
 
 _FETCH_JS = """
 async ({url, timeout}) => {
@@ -122,6 +128,26 @@ class Backend(Protocol):
 def _first_line(exc: BaseException) -> str:
     text = str(exc).strip() or type(exc).__name__
     return text.splitlines()[0][:300]
+
+
+def _write_whole(path: Path, text: str) -> None:
+    """Replace a file in one step, so that another copy never reads half of it."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    spare = path.with_name(f"{path.name}.{os.getpid()}.tmp")
+    try:
+        spare.write_text(text)
+        for attempt in range(5):
+            try:
+                os.replace(spare, path)
+                return
+            except PermissionError:
+                # Windows refuses while another copy has the file open for a moment.
+                if attempt == 4:
+                    raise
+                time.sleep(0.01 * (attempt + 1))
+    finally:
+        with contextlib.suppress(OSError):
+            spare.unlink(missing_ok=True)
 
 
 def _other_chrome_installs(folders: Sequence[Path] | None = None) -> list[Path]:
@@ -489,6 +515,10 @@ class _BudgetUsedUp(RateLimitedError):
     """The local hourly budget is spent, which trying again cannot change."""
 
 
+class _Paused(RateLimitedError):
+    """Requests are held back after a rate-limit answer. Not a new answer from tracker.gg."""
+
+
 class RequestPacer:
     """Leaves a random, human-like gap between requests and enforces an hourly budget.
 
@@ -522,22 +552,35 @@ class RequestPacer:
         self._shared_last = 0.0
         self._shared_recent: list[float] = []
         self._own_start: float | None = None
+        self._own_starts: set[float] = set()
         self._turn: IO[bytes] | None = None
 
-    async def wait(self) -> None:
+    async def wait(self, check: Callable[[], None] | None = None) -> None:
+        """Wait until a request may start, and count it.
+
+        check runs with the turn held, each time just before a request would be
+        counted, and calls the wait off by raising.
+        """
         async with self._lock:
             turn, self._turn = self._turn, None
+            # Held since an earlier part of the same request, which this one finishes.
+            inherited = turn is not None
             gap = random.uniform(self._min_delay, self._max_delay)
-            deadline = time.monotonic() + self._turn_timeout
+            gave_up = False
+            if not inherited:
+                await self._step_back()
             try:
                 while True:
-                    if turn is None and time.monotonic() < deadline:
-                        turn = await self._take_turn(deadline)
+                    if turn is None and not gave_up:
+                        turn = await self._take_turn()
+                        gave_up = turn is None
+                    if check is not None:
+                        check()
                     remaining = self._remaining(gap)
                     if remaining <= 0:
                         self._record_start()
                         break
-                    if self._went_last():
+                    if self._went_last() and not inherited:
                         # Given up for the length of the gap, so that a copy that is
                         # waiting gets in. That copy keeps the turn while it waits, or
                         # the one that just went could overtake it time after time.
@@ -555,13 +598,17 @@ class RequestPacer:
 
     def finished(self) -> None:
         """Count the gap from the end of a request, however long it took."""
+        self.mark_end()
+        turn, self._turn = self._turn, None
+        self._end_turn(turn)
+
+    def mark_end(self) -> None:
+        """Count the gap from now. finished() does this too, and also gives the turn back."""
         self._last_activity = time.monotonic()
         self._shared_last = time.time()
         if self._shared is not None:
             with contextlib.suppress(OSError):
                 os.utime(self._shared)
-        turn, self._turn = self._turn, None
-        self._end_turn(turn)
 
     def _remaining(self, gap: float) -> float:
         """How long the next request still has to wait. Raises once the budget is used up."""
@@ -588,6 +635,21 @@ class RequestPacer:
             waits.append(self._shared_last + gap - now)
         return max(waits)
 
+    async def _step_back(self) -> None:
+        """Give a copy that waits for the turn time to take it, after a request of this one.
+
+        Long enough for the copy at the front of the queue to take the turn and for
+        the next one to take its place in the queue. It only matters when the gap
+        is shorter than that.
+        """
+        now = time.time()
+        others = any(
+            now - start < _ACTIVE_WINDOW and start not in self._own_starts
+            for start in self._shared_recent
+        )
+        if others and self._went_last():
+            await asyncio.sleep(self._last_activity + _STEP_BACK - time.monotonic())
+
     def _went_last(self) -> bool:
         """Whether the latest request of all the copies was one of this copy's."""
         mine = self._own_start
@@ -597,29 +659,46 @@ class RequestPacer:
         self._last_activity = time.monotonic()
         self._recent.append(self._last_activity)
         self._shared_last = self._own_start = time.time()
+        self._own_starts.add(self._own_start)
         self._shared_recent.append(self._shared_last)
         self._save()
 
-    async def _take_turn(self, deadline: float) -> IO[bytes] | None:
-        """Wait until no other copy that shares the folder is deciding or fetching."""
-        while self._shared is not None:
+    async def _take_turn(self) -> IO[bytes] | None:
+        """Wait until no other copy that shares the folder is deciding or fetching.
+
+        Copies queue for the turn. The one at the front holds the queue while it
+        waits, so a copy that has just given the turn up cannot take it straight
+        back. None means there is no turn to take, or it was waited for in vain.
+        """
+        if self._shared is None:
+            return None
+        queue = await self._lock_when_free(self._shared.with_name("pacing-queue.lock"))
+        try:
+            if self._shared is None:
+                return None
+            return await self._lock_when_free(self._shared.with_suffix(".lock"))
+        finally:
+            self._end_turn(queue)
+
+    async def _lock_when_free(self, path: Path) -> IO[bytes] | None:
+        deadline = time.monotonic() + self._turn_timeout
+        while True:
             try:
-                turn = locks.try_lock(self._shared.with_suffix(".lock"))
+                held = locks.try_lock(path)
             except OSError as exc:
                 log.warning("pacing is not shared with other copies: %s", _first_line(exc))
                 self._shared = None
-                break
-            if turn is not None:
-                return turn
+                return None
+            if held is not None:
+                return held
             if time.monotonic() >= deadline:
                 log.warning(
                     "another copy is still busy after %.0f seconds; going ahead",
                     self._turn_timeout,
                 )
-                break
-            # Not in step with the other copies, or one could find the turn taken every time.
+                return None
+            # Not in step with the other copies, or one could find the lock taken every time.
             await asyncio.sleep(_TURN_POLL * random.uniform(0.5, 1.5))
-        return None
 
     @staticmethod
     def _end_turn(turn: IO[bytes] | None) -> None:
@@ -645,6 +724,7 @@ class RequestPacer:
         self._shared_recent = sorted(
             min(start, now) for start in self._shared_recent if now - start < 3600
         )
+        self._own_starts = {start for start in self._own_starts if now - start < 3600}
         if ahead:
             self._save()
             if self._shared is not None:
@@ -655,7 +735,7 @@ class RequestPacer:
         if self._shared is None:
             return
         try:
-            self._shared.write_text(json.dumps(self._shared_recent))
+            _write_whole(self._shared, json.dumps(self._shared_recent))
         except OSError as exc:
             log.warning("pacing state could not be saved: %s", _first_line(exc))
 
@@ -714,15 +794,19 @@ def _unwrap(result: FetchResult, subject: Subject, label: str) -> Any:
 
 
 def _longest_request(settings: Settings) -> float:
-    """An upper limit on the time one request can take, in seconds.
+    """An upper limit on the time one request can hold the turn, in seconds.
 
-    The worst case is a browser that has to start and then sit through a
-    Cloudflare challenge: two launches, five page loads or fetches and three
-    waits for a challenge to clear.
+    The worst case for the browser is one that has to start and then sit
+    through a Cloudflare challenge: two launches, three page loads that each
+    wait out a challenge, and two fetches. With FlareSolverr set up as well, a
+    blocked request goes on to the other backend after a gap.
     """
-    browser = 80 + 5 * settings.request_timeout + 3 * settings.challenge_timeout
+    page_load = settings.request_timeout + settings.challenge_timeout
+    browser = 80 + 3 * page_load + 2 * (settings.request_timeout + 10)
+    if not settings.flaresolverr_url:
+        return browser
     proxy = settings.flaresolverr_timeout_ms / 1000 + 15
-    return max(browser, proxy)
+    return browser + settings.max_delay + proxy
 
 
 class TrackerScraper:
@@ -745,7 +829,7 @@ class TrackerScraper:
             settings.data_dir,
             one_at_a_time=settings.max_concurrent_scrapes == 1,
             # A copy that is next in line holds the turn through its gap as well.
-            turn_timeout=_longest_request(settings) + settings.max_delay,
+            turn_timeout=_longest_request(settings) + settings.max_delay + _TURN_SLACK,
         )
 
     @staticmethod
@@ -853,23 +937,13 @@ class TrackerScraper:
         async with self._semaphore:
             retries = 0
             while True:
+                # Before waiting for a turn, so that a paused call fails at once, and
+                # again once the turn is held, in case a pause began meanwhile.
                 self._respect_pause()
                 # Outside the try: an exhausted local budget must not be retried.
-                await self._pacer.wait()
+                await self._pacer.wait(self._respect_pause)
                 try:
-                    # Another call may have been told to stop while this one waited.
-                    self._respect_pause()
-                except RateLimitedError:
-                    self._pacer.finished()
-                    raise
-                try:
-                    data = await self._attempt(url, subject, label)
-                except _BudgetUsedUp:
-                    raise
-                except RateLimitedError:
-                    # Tracker.gg asked for fewer requests, so it gets none for a while.
-                    self._pause()
-                    raise
+                    return await self._attempt(url, subject, label)
                 except UpstreamError as exc:
                     if retries >= self._settings.max_retries:
                         raise
@@ -877,9 +951,6 @@ class TrackerScraper:
                     retries += 1
                     log.warning("request failed (%s); retrying in %.1fs", exc, delay)
                     await asyncio.sleep(delay)
-                else:
-                    self._resume()
-                    return data
 
     def _pause_state(self) -> tuple[float, int]:
         """Until when requests are paused, and how many rate-limit answers came in a row."""
@@ -899,8 +970,7 @@ class TrackerScraper:
     def _keep_pause(self, until: float, count: int) -> None:
         """Note a pause where every copy sees it, or failing that for this copy alone."""
         try:
-            self._pause_file.parent.mkdir(parents=True, exist_ok=True)
-            self._pause_file.write_text(json.dumps({"until": until, "in_a_row": count}))
+            _write_whole(self._pause_file, json.dumps({"until": until, "in_a_row": count}))
         except OSError as exc:
             self._own_pause = (until, count)
             log.warning("the pause is not shared with other copies: %s", _first_line(exc))
@@ -920,7 +990,7 @@ class TrackerScraper:
     def _respect_pause(self) -> None:
         left = self._pause_state()[0] - time.time()
         if left > 0:
-            raise RateLimitedError(
+            raise _Paused(
                 "Tracker.gg is rate limiting this connection, so requests are paused for "
                 f"another {math.ceil(left / 60)} min."
             )
@@ -931,16 +1001,24 @@ class TrackerScraper:
         if not count or until > time.time():
             # Nothing to forget, or this request was under way when a pause began.
             return
-        self._own_pause = (0.0, 0)
-        with contextlib.suppress(OSError):
-            self._pause_file.unlink(missing_ok=True)
+        # Written over rather than deleted: Windows will not delete a file another copy reads.
+        self._keep_pause(0.0, 0)
 
     async def _attempt(self, url: str, subject: Subject, label: str) -> Any:
+        # The pause is noted or forgotten before the turn is given back, so that no
+        # copy waiting for the turn can slip a request in first.
         try:
-            result = await self._fetch(url)
+            data = _unwrap(await self._fetch(url), subject, label)
+        except RateLimitedError as exc:
+            if not isinstance(exc, (_BudgetUsedUp, _Paused)):
+                # Tracker.gg asked for fewer requests, so it gets none for a while.
+                self._pause()
+            raise
+        else:
+            self._resume()
+            return data
         finally:
             self._pacer.finished()
-        return _unwrap(result, subject, label)
 
     async def _fetch(self, url: str) -> FetchResult:
         """Try each backend in order, moving on when one is blocked or unavailable."""
@@ -956,8 +1034,10 @@ class TrackerScraper:
                 failures.append((backend.name, CloudflareBlockedError(reason)))
                 continue
             if site_was_hit:
-                # The blocked attempt already reached tracker.gg, so pace this one as well.
-                await self._pacer.wait()
+                # The blocked attempt reached tracker.gg, so this one keeps the gap from
+                # its end, and is not made at all once requests are paused.
+                self._pacer.mark_end()
+                await self._pacer.wait(self._respect_pause)
             try:
                 result = await backend.fetch(url)
                 if parsers.is_cloudflare_challenge(result.body):

@@ -267,7 +267,7 @@ Every answer that uses tracker.gg data carries a `meta` block:
 | Field | Meaning |
 | --- | --- |
 | `source` | `live` when something was scraped for this answer, `cache` when all of it came from the cache |
-| `cached_at`, `age_seconds` | When the data was scraped, and how long ago that is |
+| `cached_at`, `age_seconds` | When the oldest part of the data was scraped, and how long ago that is |
 | `is_stale` | `true` when a scrape failed and older data was served in its place |
 | `stale_reason` | `scrape_failed` for stale data, `within_ttl` for cached data that is still within its lifetime, `null` for live data |
 | `ttl_remaining_seconds` | How long until the data is due for a refresh. `0` once it is past its lifetime |
@@ -280,7 +280,9 @@ What you can rely on:
   answer starts with a line in plain words before the JSON, for example
   "⚠️ This data is from the cache and may be outdated (scraped 18 days ago).
   A fresh copy could not be fetched: ..." followed by the reason. The same
-  line is the first entry of `warnings`.
+  line is the first entry of `warnings`. Its age is the age of the part that
+  could not be refreshed, while `age_seconds` is that of the oldest part of
+  the whole answer, so the two can differ.
 - When the rest of an answer was fetched just now and only a part of it is
   stale, the line says "Part of this data".
 - A refresh you asked for with `force_refresh` that fails is stale as well,
@@ -290,7 +292,11 @@ What you can rely on:
   and acts are only used to look up a name, so their age is left out of that
   as long as something else is part of the answer. When one of them could not
   be refreshed, the answer is stale all the same.
-- Data that expired more than a week ago is never served, stale or not.
+- A map, agent or act that is not on lists that could not be refreshed is
+  reported with how old those lists are, since it may simply be new.
+- Data that expired more than a week ago is never served, stale or not, and
+  neither is data stored while the computer's clock was more than a minute
+  ahead.
 - When there is nothing in the cache to fall back on, the tool fails with the
   reason instead of answering.
 
@@ -310,7 +316,9 @@ the working, so that it is clear why one player is above another.
   that lead comes from each stat. A negative number is a stat the next player
   is better at.
 - Without `weights` it uses ACS 0.4, K/D 0.3, KAST 0.2 and ADR 0.1, and says so
-  with `default_weights`. Weights you pass are scaled to add up to 1.
+  with `default_weights`. Weights you pass are scaled to add up to 1. A
+  weight smaller than about a twenty-thousandth of the weights of the stats
+  that can be compared is too small to count and is refused.
 - The stats that can be weighed are `acs`, `adr`, `kd`, `kda`, `kast`,
   `hs_pct`, `win_rate`, `round_win_rate`, `entry_success_rate`, `econ_rating`
   and `tracker_score`. For all of them more is better.
@@ -590,9 +598,9 @@ Claude Desktop installs the dependencies itself with uv, so the file holds
 only the source. It is a copy: after changing the code, pack and install it
 again.
 
-- Settings do not come from `.env`. The Chrome path and whether the browser
-  window is hidden are set in the extension's settings in Claude Desktop. Both
-  can be left as they are.
+- Settings do not come from `.env`. The Chrome path, whether the browser
+  window is hidden and the folder with replay files are set in the extension's
+  settings in Claude Desktop. All three can be left as they are.
 - Data goes to `~/.valorant-trn-mcp` instead of `.data`, so it survives
   installing a newer bundle.
 - Claude Desktop starts two copies of the server. They share that folder, so
@@ -694,23 +702,26 @@ when the browser is blocked or unavailable, unless `TRN_BACKEND=flaresolverr`.
 The scraper is slow on purpose:
 
 - one request at a time, also between copies that share a data folder. The
-  copies take turns: one that is waiting goes before one that has just made a
-  request
-- a random 1.5 to 4 second pause after every request
+  copies take turns: one that has just made a request steps back while another
+  is waiting, so two or three copies go strictly in turn, and none can keep
+  the others out
+- a random 1.5 to 4 second pause after every request, also before a request
+  moves on to FlareSolverr after the browser was blocked
 - at most 240 requests per hour, counted across those copies
 - two retries with exponential backoff for timeouts and server errors, and no
   retry at all after a Cloudflare block
 - when tracker.gg answers that it is rate limiting, nothing is requested for
   five minutes, and for twice as long each time it says so again, up to an
   hour. The pause is kept in the data folder, so every copy that shares the
-  folder holds back and a restart does not forget it. Until then the tools
-  answer from the cache, marked as stale
+  folder holds back and a restart does not forget it. That includes a request
+  that was waiting for its turn, or about to move on to FlareSolverr, when the
+  pause began. Until then the tools answer from the cache, marked as stale
 - tool calls that overlap share one scrape instead of each making their own
 
-With `TRN_MAX_CONCURRENT_SCRAPES=2` the pause is measured between the starts
-of two requests rather than after each one finishes, and copies stop waiting
-for each other's requests to end. The browser handles one request at a time
-either way, so there is nothing to gain from it.
+With `TRN_MAX_CONCURRENT_SCRAPES=2` a request may start while another is still
+under way: the pause then runs from the latest start or end of a request, and
+copies stop waiting for each other's requests to end. The browser handles one
+request at a time either way, so there is nothing to gain from it.
 
 Approximate cost of a call on a cold cache:
 
@@ -732,7 +743,9 @@ Approximate cost of a call on a cold cache:
 
 Scoreboards dominate. Twenty new matches take roughly a minute, after which
 they are served from the cache for 30 days. If your MCP client gives up on a
-long call, run it again: everything fetched so far has been kept.
+long call, run it again: everything fetched so far has been kept. Once
+tracker.gg turns one scoreboard down, the rest of that call is answered from
+the cache only.
 
 ### Caching
 
@@ -777,9 +790,15 @@ What else to know:
 - Nothing inside a replay is read yet. The format is not documented, and no
   reader for it exists here.
 - The game only runs on Windows, where it keeps replays in
-  `%LOCALAPPDATA%\VALORANT\Saved\Demos`. On any other system, set
-  `TRN_REPLAY_DIR` to a folder that holds the files.
+  `%LOCALAPPDATA%\VALORANT\Saved\Demos`. On any other system, choose a folder
+  that holds the files as the Replay folder in the extension's settings in
+  Claude Desktop, or set `TRN_REPLAY_DIR`.
 - Files ending in `.vrf` or `.dem` count as replays, since guides name both.
+- Network paths such as `\\server\share` are refused without being looked
+  at, because looking would send your login to that computer. That goes for a
+  replay folder on another computer, and for links that lead to one.
+- A long list of replays is cut to the newest that fit in one answer, and the
+  answer says so.
 
 What is planned, in `scraper/replay.py`:
 

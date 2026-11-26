@@ -249,3 +249,118 @@ def test_the_replay_tools_are_marked_as_working_on_this_computer_only():
     for name in ("list_local_replays", "analyze_replay", "get_utility_effectiveness"):
         assert (tools[name].read_only_hint, tools[name].open_world_hint) == (True, False)
     assert tools["get_player_overview"].open_world_hint is True
+
+
+def test_a_long_list_of_replays_is_cut_to_fit_and_says_so(replays_here):
+    for number in range(400):
+        write(replays_here, f"match-{number:03}.vrf", size=10, changed=1_800_000_000 + number)
+
+    data = call(server.list_local_replays)["data"]
+
+    assert data["count"] == 400
+    assert 0 < len(data["replays"]) < 400
+    assert data["replays"][0]["file"] == "match-399.vrf"
+    assert data["note"] == (
+        f"Only the newest {len(data['replays'])} of the 400 replay files are listed."
+    )
+
+
+@pytest.mark.parametrize(
+    "path",
+    [r"\\server\share\match.vrf", "//server/share/match.vrf", r"\\?\UNC\server\share\match.vrf"],
+)
+def test_a_path_on_another_computer_is_refused_without_looking_at_it(path, monkeypatch):
+    def looked(*args):
+        raise AssertionError("the path was looked at")
+
+    monkeypatch.setattr(replay, "_replay_file", looked)
+
+    with pytest.raises(ReplayError, match="is on another computer"):
+        replay.open_replay(path)
+
+
+def test_a_link_to_another_computer_is_neither_listed_nor_opened(tmp_path):
+    folder = tmp_path / "replays"
+    folder.mkdir()
+    real = write(tmp_path, "real.vrf")
+    # Two slashes make a network path on Windows. Here they lead to the real file, so
+    # only the check keeps the link out.
+    os.symlink("/" + str(real), folder / "remote.vrf")
+
+    assert replay.find_replays(folder) == []
+    with pytest.raises(ReplayError, match="leads to another computer"):
+        replay.open_replay(str(folder / "remote.vrf"))
+
+
+@pytest.mark.parametrize("pasted", ['"{}"', "'{}'", "  {}\n"])
+def test_a_pasted_path_with_quotes_or_spaces_is_understood(tmp_path, pasted):
+    path = write(tmp_path, "match.vrf")
+
+    assert replay.open_replay(pasted.format(path)).path == path
+
+
+def test_a_listed_link_opens_under_its_own_name(tmp_path):
+    folder = tmp_path / "replays"
+    folder.mkdir()
+    os.symlink(write(tmp_path, "saved.bin"), folder / "linked.vrf")
+
+    listed = replay.find_replays(folder)
+
+    assert [found.path.name for found in listed] == ["linked.vrf"]
+    assert replay.open_replay(str(listed[0].path)).path == folder / "linked.vrf"
+
+
+def test_an_ending_in_capitals_is_a_replay(tmp_path):
+    path = write(tmp_path, "MATCH.VRF")
+
+    assert replay.open_replay(str(path)).path == path
+
+
+@pytest.mark.parametrize(
+    ("path", "remote"),
+    [
+        (r"\\server\share\m.vrf", True),
+        ("//server/share/m.vrf", True),
+        (r"\\?\UNC\server\share\m.vrf", True),
+        (r"\\.\UNC\server\share\m.vrf", True),
+        (r"\\?\C:\Users\me\m.vrf", False),
+        (r"\\.\C:\Users\me\m.vrf", False),
+        (r"C:\Users\me\m.vrf", False),
+        ("/Users/me/m.vrf", False),
+        ("m.vrf", False),
+    ],
+)
+def test_only_real_network_paths_count_as_another_computer(path, remote):
+    assert replay._on_another_computer(path) is remote
+
+
+def test_a_long_local_windows_path_is_not_called_remote():
+    with pytest.raises(ReplayError) as refused:
+        replay.open_replay(r"\\?\C:\Users\me\m.vrf")
+
+    assert "another computer" not in str(refused.value)
+
+
+def test_a_chain_of_links_to_another_computer_is_not_followed(tmp_path):
+    folder = tmp_path / "replays"
+    folder.mkdir()
+    real = write(tmp_path, "real.vrf")
+    os.symlink("/" + str(real), folder / "last.vrf")
+    os.symlink("last.vrf", folder / "first.vrf")
+
+    assert replay.find_replays(folder) == []
+    with pytest.raises(ReplayError, match="leads to another computer"):
+        replay.open_replay(str(folder / "first.vrf"))
+
+
+def test_a_folder_that_links_to_another_computer_is_not_looked_into(tmp_path, monkeypatch):
+    real = tmp_path / "share"
+    write(real, "m.vrf")
+    os.symlink("/" + str(real), tmp_path / "replays")
+
+    with pytest.raises(ReplayError, match="leads to another computer"):
+        replay.open_replay(str(tmp_path / "replays" / "m.vrf"))
+    monkeypatch.setattr(server.settings, "replay_dir", tmp_path / "replays")
+    data = call(server.list_local_replays)["data"]
+    assert data["count"] == 0
+    assert "is on another computer, so it is not read" in data["note"]

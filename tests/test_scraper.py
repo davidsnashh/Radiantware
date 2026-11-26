@@ -1,6 +1,7 @@
 import asyncio
 import json
 import time
+from pathlib import Path
 
 import pytest
 
@@ -304,6 +305,8 @@ def test_a_copy_that_was_waiting_its_turn_sends_nothing_once_the_pause_began(tmp
     assert isinstance(second, RateLimitedError) and "paused" in str(second)
     assert waiting.calls == 0
     assert turn_is_free(tmp_path)
+    # The refused call took nothing from the hourly budget.
+    assert len(json.loads((tmp_path / "pacing.json").read_text())) == 1
 
 
 def test_an_answer_that_was_under_way_does_not_end_a_pause(tmp_path):
@@ -380,8 +383,9 @@ def test_a_spent_local_budget_does_not_start_a_pause(tmp_path):
     assert not (tmp_path / "rate-limit.json").exists()
 
 
-def test_a_rate_limit_named_in_the_error_list_is_recognised(tmp_path):
-    backend = FakeBackend("browser", failure("RateLimitExceeded", 200), answer({"ok": 1}))
+@pytest.mark.parametrize("code", ["RateLimitExceeded", "TooManyRequests"])
+def test_a_rate_limit_named_in_the_error_list_is_recognised(tmp_path, code):
+    backend = FakeBackend("browser", failure(code, 200), answer({"ok": 1}))
 
     with pytest.raises(RateLimitedError):
         get(scraper(tmp_path, backend))
@@ -530,3 +534,160 @@ def test_two_copies_count_their_requests_together(tmp_path):
 
     with pytest.raises(RateLimitedError):
         get(other)
+
+
+class Slow:
+    """A backend that takes a while, then answers with what it was given."""
+
+    def __init__(self, name, delay, result):
+        self.name, self.delay, self.result = name, delay, result
+        self.asked_at = self.ended_at = None
+
+    async def fetch(self, url):
+        self.asked_at = time.monotonic()
+        await asyncio.sleep(self.delay)
+        self.ended_at = time.monotonic()
+        return self.result
+
+    async def close(self):
+        pass
+
+
+def test_the_fallback_keeps_the_gap_from_the_end_of_the_blocked_attempt(tmp_path):
+    browser = Slow("browser", 0.5, FetchResult(200, CHALLENGE))
+    proxy = Slow("proxy", 0, answer({"ok": 1}))
+    client = scraper(tmp_path, browser, proxy, min_delay=0.3, max_delay=0.3)
+
+    assert get(client) == {"ok": 1}
+    assert proxy.asked_at - browser.ended_at >= 0.29
+
+
+def test_the_fallback_is_not_asked_once_another_copy_has_started_a_pause(tmp_path):
+    browser = Slow("browser", 0.1, FetchResult(200, CHALLENGE))
+    proxy = FakeBackend("proxy", answer({"ok": 1}))
+    # Two at a time, so that the turn is not kept through the request and the
+    # other copy can get a request in before the fallback.
+    gap = {"min_delay": 0.4, "max_delay": 0.4, "max_concurrent_scrapes": 2}
+    one = scraper(tmp_path, browser, proxy, **gap)
+    other = scraper(tmp_path, FakeBackend("browser", FetchResult(429, "")), **gap)
+
+    async def both():
+        url = "https://example.invalid/data"
+        first = asyncio.create_task(one._get(url, "data", "x"))
+        # The other copy asks while the first one's browser attempt is under way.
+        await asyncio.sleep(0.05)
+        second = asyncio.create_task(other._get(url, "data", "x"))
+        return await asyncio.gather(first, second, return_exceptions=True)
+
+    first, second = asyncio.run(both())
+
+    assert isinstance(second, RateLimitedError)
+    assert isinstance(first, RateLimitedError) and "paused" in str(first)
+    assert proxy.calls == 0
+    assert turn_is_free(tmp_path)
+
+
+def test_a_refusal_and_a_working_answer_are_noted_while_the_turn_is_held(tmp_path, monkeypatch):
+    client = scraper(tmp_path, rate_limited_then(answer({"ok": 1})))
+    held = []
+
+    def noted(original):
+        def note():
+            held.append(not turn_is_free(tmp_path))
+            original()
+
+        return note
+
+    monkeypatch.setattr(client, "_pause", noted(client._pause))
+    monkeypatch.setattr(client, "_resume", noted(client._resume))
+    with pytest.raises(RateLimitedError):
+        get(client)
+    client._keep_pause(0.0, 1)
+    get(client)
+
+    assert held == [True, True]
+
+
+def test_the_pause_file_is_replaced_in_one_step(tmp_path, monkeypatch):
+    replaced = []
+    real_replace = trn.os.replace
+
+    def spy(source, target):
+        replaced.append(Path(target).name)
+        real_replace(source, target)
+
+    monkeypatch.setattr(trn.os, "replace", spy)
+    with pytest.raises(RateLimitedError):
+        get(scraper(tmp_path, rate_limited_then()))
+
+    assert "rate-limit.json" in replaced
+    assert not [path.name for path in tmp_path.iterdir() if path.suffix == ".tmp"]
+
+
+def test_a_pause_file_another_copy_has_open_is_written_on_a_later_try(tmp_path, monkeypatch):
+    refused = []
+    real_replace = trn.os.replace
+
+    def busy_at_first(source, target):
+        if Path(target).name == "rate-limit.json" and len(refused) < 2:
+            refused.append(target)
+            raise PermissionError(13, "The process cannot access the file")
+        real_replace(source, target)
+
+    monkeypatch.setattr(trn.os, "replace", busy_at_first)
+    with pytest.raises(RateLimitedError):
+        get(scraper(tmp_path, rate_limited_then()))
+    assert len(refused) == 2
+    waiting = FakeBackend("browser", answer({"ok": 1}))
+
+    with pytest.raises(RateLimitedError, match="paused"):
+        get(scraper(tmp_path, waiting))
+    assert waiting.calls == 0
+
+
+def test_a_copy_waits_for_the_turn_as_long_as_a_request_and_a_gap_can_take(tmp_path):
+    alone = Settings(_env_file=None, data_dir=tmp_path, max_delay=4)
+    with_fallback = Settings(
+        _env_file=None, data_dir=tmp_path, max_delay=4, FLARESOLVERR_URL="http://localhost:8191"
+    )
+
+    timeout = TrackerScraper(alone)._pacer._turn_timeout
+    assert timeout == trn._longest_request(alone) + 4 + trn._TURN_SLACK
+    # Both backends one after the other, with a gap between them.
+    assert trn._longest_request(with_fallback) == trn._longest_request(alone) + 4 + 60 + 15
+
+
+def test_the_fallback_goes_before_another_copy_that_waits(tmp_path):
+    asked = []
+
+    class Noting:
+        def __init__(self, name, result, delay=0.0):
+            self.name, self.result, self.delay = name, result, delay
+
+        async def fetch(self, url):
+            asked.append(self.name)
+            await asyncio.sleep(self.delay)
+            return self.result
+
+        async def close(self):
+            pass
+
+    gap = {"min_delay": 0.3, "max_delay": 0.3}
+    one = scraper(
+        tmp_path,
+        Noting("browser", FetchResult(200, CHALLENGE), 0.1),
+        Noting("proxy", answer({"ok": 1})),
+        **gap,
+    )
+    other = scraper(tmp_path, Noting("other", answer({"ok": 2})), **gap)
+
+    async def both():
+        url = "https://example.invalid/data"
+        first = asyncio.create_task(one._get(url, "data", "x"))
+        await asyncio.sleep(0.05)
+        second = asyncio.create_task(other._get(url, "data", "x"))
+        return await asyncio.gather(first, second)
+
+    assert asyncio.run(both()) == [{"ok": 1}, {"ok": 2}]
+    # The fallback finishes the request that the browser began.
+    assert asked == ["browser", "proxy", "other"]

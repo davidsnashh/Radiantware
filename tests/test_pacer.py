@@ -32,7 +32,7 @@ def starts(folder):
 
 
 def test_the_first_request_does_not_wait(tmp_path):
-    assert asyncio.run(timed(pacer(tmp_path).wait())) < GAP / 2
+    assert asyncio.run(timed(pacer(tmp_path, gap=1.0).wait())) < 0.3
 
 
 def test_the_next_request_waits_for_the_gap(tmp_path):
@@ -112,10 +112,11 @@ def test_copies_share_the_gap(tmp_path):
 
 def test_another_copy_waits_until_the_request_is_over(tmp_path):
     async def run():
-        one, other = pacer(tmp_path), pacer(tmp_path)
+        one, other = pacer(tmp_path, gap=0.4), pacer(tmp_path, gap=0.4)
         await one.wait()
         waiting = asyncio.create_task(other.wait())
-        await asyncio.sleep(GAP * 2)
+        # A request that takes longer than the gap.
+        await asyncio.sleep(0.6)
         still_waiting = not waiting.done()
         one.finished()
         waited_after = await timed(waiting)
@@ -124,7 +125,8 @@ def test_another_copy_waits_until_the_request_is_over(tmp_path):
 
     still_waiting, waited_after = asyncio.run(run())
     assert still_waiting
-    assert GAP * 0.9 <= waited_after < GAP + 0.4
+    # The whole gap, counted from the end of the request and not from its start.
+    assert 0.38 <= waited_after < 0.4 + 0.4
 
 
 def test_two_at_a_time_lets_requests_overlap(tmp_path):
@@ -173,7 +175,7 @@ def test_the_turn_is_given_back_when_the_budget_is_used_up(tmp_path):
     free.close()
 
 
-def test_a_cancelled_wait_gives_its_turn_back(tmp_path):
+def test_a_cancelled_wait_counts_no_request(tmp_path):
     async def run():
         slow = pacer(tmp_path, gap=30)
         await request(slow)
@@ -238,13 +240,13 @@ def test_a_copy_asking_back_to_back_lets_another_copy_in(tmp_path):
     assert asyncio.run(run()) <= 2
 
 
-def test_two_copies_asking_back_to_back_take_turns(tmp_path):
+@pytest.mark.parametrize("gap", [0.0, 0.05, 0.25])
+def test_two_copies_asking_back_to_back_take_turns(tmp_path, gap):
     async def run():
         order = []
 
         async def keep_asking(name):
-            # The gap is longer than a copy ever sleeps between two looks at the turn.
-            pacing = pacer(tmp_path, gap=0.25)
+            pacing = pacer(tmp_path, gap=gap)
             for _ in range(3):
                 await request(pacing, took=0.02)
                 order.append(name)
@@ -252,7 +254,90 @@ def test_two_copies_asking_back_to_back_take_turns(tmp_path):
         await asyncio.gather(keep_asking("one"), keep_asking("other"))
         return order
 
+    # Also with no gap at all, which leaves no time to look for a free turn.
     assert asyncio.run(run()) in (["one", "other"] * 3, ["other", "one"] * 3)
+
+
+def test_a_copy_that_has_just_gone_waits_behind_one_in_the_queue(tmp_path):
+    async def run():
+        busy, waiting = pacer(tmp_path, gap=0), pacer(tmp_path, gap=0)
+        await busy.wait()
+        queued = asyncio.create_task(request(waiting))
+        await asyncio.sleep(0.2)
+        busy.finished()
+        again = asyncio.create_task(request(busy))
+        done, _ = await asyncio.wait({queued, again}, return_when=asyncio.FIRST_COMPLETED)
+        await asyncio.gather(queued, again)
+        return done == {queued}
+
+    assert asyncio.run(run())
+
+
+def test_the_queue_is_left_free_after_a_request(tmp_path):
+    asyncio.run(request(pacer(tmp_path)))
+
+    free = try_lock(tmp_path / "pacing-queue.lock")
+    assert free is not None
+    free.close()
+
+
+def test_a_wait_that_is_called_off_counts_nothing_and_frees_the_turn(tmp_path):
+    def refuse():
+        raise RateLimitedError("Requests are paused.")
+
+    async def run():
+        pacing = pacer(tmp_path, per_hour=1, gap=0)
+        with pytest.raises(RateLimitedError, match="paused"):
+            await pacing.wait(refuse)
+        held = try_lock(tmp_path / "pacing.lock") is None
+        # The budget of one request is still there.
+        await request(pacing)
+        return held
+
+    assert asyncio.run(run()) is False
+    assert len(starts(tmp_path)) == 1
+
+
+def test_a_wait_is_called_off_when_the_check_fails_after_the_gap(tmp_path):
+    looks = []
+
+    def refuse_the_second_time():
+        looks.append(time.monotonic())
+        if len(looks) > 1:
+            raise RateLimitedError("Requests are paused.")
+
+    async def run():
+        pacing = pacer(tmp_path, gap=0.3)
+        await request(pacing)
+        with pytest.raises(RateLimitedError):
+            await pacing.wait(refuse_the_second_time)
+
+    asyncio.run(run())
+    assert len(looks) == 2
+    assert looks[1] - looks[0] >= 0.25
+    assert len(starts(tmp_path)) == 1
+
+
+def test_marking_the_end_keeps_the_turn_and_counts_the_gap_from_then(tmp_path):
+    async def run():
+        pacing = pacer(tmp_path, gap=0.3)
+        await pacing.wait()
+        await asyncio.sleep(0.5)
+        pacing.mark_end()
+        held = [try_lock(tmp_path / "pacing.lock") is None]
+        started = time.monotonic()
+        waiting = asyncio.create_task(pacing.wait())
+        # Also while it waits out the gap: the rest of the request is still to come.
+        await asyncio.sleep(0.15)
+        held.append(try_lock(tmp_path / "pacing.lock") is None)
+        await waiting
+        waited = time.monotonic() - started
+        pacing.finished()
+        return held, waited
+
+    held, waited = asyncio.run(run())
+    assert held == [True, True]
+    assert 0.28 <= waited < 0.3 + 0.3
 
 
 def test_a_copy_that_is_next_in_line_keeps_the_turn_while_it_waits(tmp_path):
@@ -391,3 +476,34 @@ def test_requests_in_the_same_instant_are_all_counted(tmp_path, monkeypatch):
 
     with pytest.raises(RateLimitedError):
         asyncio.run(run())
+
+
+def test_a_copy_alone_after_a_restart_does_not_step_back(tmp_path):
+    # Starts left by an earlier run of the server, ten minutes ago.
+    (tmp_path / "pacing.json").write_text(json.dumps([time.time() - 600 + n for n in range(3)]))
+
+    async def run():
+        pacing = pacer(tmp_path, gap=0)
+        for _ in range(10):
+            await request(pacing)
+
+    assert asyncio.run(timed(run())) < 0.5
+
+
+def test_three_copies_asking_back_to_back_take_turns_in_order(tmp_path):
+    async def run():
+        order = []
+
+        async def keep_asking(name):
+            pacing = pacer(tmp_path, gap=0)
+            for _ in range(4):
+                await request(pacing, took=0.02)
+                order.append(name)
+
+        await asyncio.gather(*(keep_asking(name) for name in "abc"))
+        return order
+
+    order = asyncio.run(run())
+    # Once each copy has gone, nobody goes again before the other two have.
+    rounds = order[3:9]
+    assert sorted(rounds[:3]) == sorted(rounds[3:]) == ["a", "b", "c"]

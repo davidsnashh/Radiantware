@@ -17,7 +17,8 @@
       "env": {
         "TRN_DATA_DIR": "${HOME}/.valorant-trn-mcp",
         "TRN_BROWSER_EXECUTABLE": "${user_config.browser_executable}",
-        "TRN_HEADLESS": "${user_config.headless}"
+        "TRN_HEADLESS": "${user_config.headless}",
+        "TRN_REPLAY_DIR": "${user_config.replay_dir}"
       }
     }
   },
@@ -33,6 +34,12 @@
       "title": "Hide the browser window",
       "description": "Turn this off if Cloudflare starts blocking requests. A visible browser passes more easily.",
       "default": true
+    },
+    "replay_dir": {
+      "type": "directory",
+      "title": "Replay folder",
+      "description": "Folder with Valorant replay files (.vrf or .dem), for the replay tools. Leave empty to use the game's own folder, which only exists on Windows.",
+      "default": ""
     }
   }
 }

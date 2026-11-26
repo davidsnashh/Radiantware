@@ -596,16 +596,29 @@ def _weights(given: Mapping[str, float] | None) -> dict[str, float]:
     for stat, weight in wanted.items():
         if not _is_number(weight):
             raise ValueError(f"The weight of {stat} has to be a number.")
-        if not math.isfinite(weight):
+        if not _finite(weight):
             raise ValueError(f"The weight of {stat} has to be a finite number.")
         if weight < 0:
             raise ValueError(f"The weight of {stat} must not be negative.")
-    total = sum(wanted.values())
+    try:
+        total = sum(wanted.values())
+    except OverflowError:
+        total = math.inf
     if not total:
         raise ValueError("At least one stat needs a weight above zero.")
-    if not math.isfinite(total):
+    if not _finite(total):
         raise ValueError("The weights are too large to add up. Use smaller numbers.")
-    return {stat: weight / total for stat, weight in wanted.items() if weight}
+    shares = {stat: weight / total for stat, weight in wanted.items() if weight}
+    lost = next((stat for stat, share in shares.items() if not share), None)
+    if lost:
+        raise _too_small(lost)
+    return shares
+
+
+def _too_small(stat: str) -> ValueError:
+    return ValueError(
+        f"The weight of {stat} is too small next to the others to count. Raise it or leave it out."
+    )
 
 
 def _shown(shares: Mapping[str, float]) -> dict[str, float]:
@@ -614,10 +627,7 @@ def _shown(shares: Mapping[str, float]) -> dict[str, float]:
     shown = {stat: round(share / scale, 4) for stat, share in shares.items()}
     lost = next((stat for stat, share in shown.items() if not share), None)
     if lost:
-        raise ValueError(
-            f"The weight of {lost} is too small next to the others to count. Raise it or "
-            "leave it out."
-        )
+        raise _too_small(lost)
     # Rounding can leave the sum a ten-thousandth off, which the biggest share takes up.
     biggest = max(shown, key=lambda stat: shown[stat])
     shown[biggest] = round(shown[biggest] + 1 - sum(shown.values()), 4)
@@ -713,4 +723,12 @@ def _is_number(value: Any) -> bool:
 
 def _is_amount(value: Any) -> bool:
     """A stat value that can be compared: a number that is neither negative nor infinite."""
-    return _is_number(value) and math.isfinite(value) and value >= 0
+    return _is_number(value) and _finite(value) and value >= 0
+
+
+def _finite(value: float) -> bool:
+    try:
+        return math.isfinite(value)
+    except OverflowError:
+        # An int too large to be a float.
+        return False

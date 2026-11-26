@@ -306,7 +306,8 @@ WeightsArg = Annotated[
     Field(
         description='How much each stat counts, for example {"acs": 0.4, "kd": 0.3, "kast": 0.2, '
         '"adr": 0.1}, which is also what is used when this is left out. Any numbers that are '
-        "not negative; they are scaled to add up to 1. Stats that can be weighed: "
+        "not negative; they are scaled to add up to 1, and one too small next to the "
+        "others to count is refused. Stats that can be weighed: "
         + ", ".join(analysis.COMPARABLE)
         + "."
     ),
@@ -419,6 +420,10 @@ class Provenance:
     @property
     def stale(self) -> bool:
         return bool(self._stale)
+
+    def failure(self) -> tuple[float, str] | None:
+        """When the oldest stale piece was scraped, and why it could not be refreshed."""
+        return min(self._stale) if self._stale else None
 
 
 @contextmanager
@@ -636,6 +641,23 @@ def resolve_season(profile: PlayerProfile, season: str) -> str | None:
     raise ToolError(f"Unknown season '{season}'. Use 'current', 'all' or one of: {known}.")
 
 
+def is_profile_scope(profile: PlayerProfile, playlist: str, season_id: str | None) -> bool:
+    """Whether a profile scrape stores the stats for this playlist and act as well."""
+    return (
+        season_id is not None
+        and season_id == profile.default_season
+        and playlist == profile.default_playlist
+    )
+
+
+def shown_name(profile: PlayerProfile, rid: RiotId) -> str:
+    """The profile's own spelling of a Riot ID, or the one asked for if it names another."""
+    with contextlib.suppress(ValueError):
+        if profile.riot_id and RiotId.parse(profile.riot_id).key == rid.key:
+            return profile.riot_id
+    return str(rid)
+
+
 def season_label(profile: PlayerProfile, season_id: str | None) -> str:
     if season_id is None:
         return "All Acts"
@@ -709,7 +731,8 @@ async def load_game_data(
     game = GameData.model_validate(loaded.value)
     now = datetime.now(UTC).isoformat()
     current = next((act for act in game.acts if act.starts and act.starts <= now), None)
-    if newer_than is None and current and current.ends and current.ends < now:
+    recheck = newer_than is None and loaded.cached and not loaded.stale
+    if recheck and current and current.ends and current.ends < now:
         # The act these lists call current is over, so they predate the one being played.
         return await load_game_data(origin, newer_than=time.time() - 3600, undated=undated)
     if origin:
@@ -724,11 +747,25 @@ async def look_up(find: Callable[[GameData], Found], origin: Provenance | None =
     lists only name things here, so their age is left out of the answer's, but
     a copy that could not be refreshed still marks the answer as stale.
     """
-    try:
-        return find(await load_game_data(origin, undated=True))
-    except ToolError:
-        recent = time.time() - GAME_DATA_RECHECK
-        return find(await load_game_data(origin, newer_than=recent, undated=True))
+    newer_than = None
+    while True:
+        fetched = Provenance()
+        game = await load_game_data(fetched, newer_than=newer_than, undated=True)
+        if origin:
+            origin.include(fetched)
+        try:
+            return find(game)
+        except ToolError as exc:
+            failed = fetched.failure()
+            if failed:
+                scraped, reason = failed
+                raise ToolError(
+                    f"{exc} That list is from {ago(time.time() - scraped)}, and a newer one "
+                    f"could not be fetched: {reason}"
+                ) from exc
+            if newer_than is not None:
+                raise
+            newer_than = time.time() - GAME_DATA_RECHECK
 
 
 async def load_aggregate(rid: RiotId, playlist: str, origin: Provenance) -> Aggregate:
@@ -770,22 +807,37 @@ async def match_filters(
     origin: Provenance, map_name: str | None, agent: str | None, season: str | None = None
 ) -> tuple[dict[str, str], dict[str, str]]:
     """Tracker.gg's IDs for the filters asked for, and the proper names to report back."""
+    act_name = season if season and season.strip().casefold() not in ALL_ACTS else None
     filters: dict[str, str] = {}
     labels: dict[str, str] = {}
-    if map_name:
-        found = await look_up(lambda game: named(game.maps, map_name, "map"), origin)
-        filters["map_id"], labels["map_filter"] = found.uuid, found.name
-    if agent:
-        found = await look_up(lambda game: named(game.agents, agent, "agent"), origin)
-        filters["agent_id"], labels["agent_filter"] = found.uuid, found.name
-    if season and season.strip().casefold() not in ALL_ACTS:
-        act = await look_up(lambda game: find_act(game, season), origin)
+    if not (map_name or agent or act_name):
+        return filters, labels
+
+    def find(game: GameData) -> tuple[Any, Any, GameAct | None]:
+        # All in one look, so that the lists are fetched once however many filters there are.
+        return (
+            named(game.maps, map_name, "map") if map_name else None,
+            named(game.agents, agent, "agent") if agent else None,
+            find_act(game, act_name) if act_name else None,
+        )
+
+    found_map, found_agent, act = await look_up(find, origin)
+    if found_map:
+        filters["map_id"], labels["map_filter"] = found_map.uuid, found_map.name
+    if found_agent:
+        filters["agent_id"], labels["agent_filter"] = found_agent.uuid, found_agent.name
+    if act:
         filters["season_id"], labels["season_filter"] = act.id, act.name
     return filters, labels
 
 
-async def load_match(match_id: str) -> Loaded:
+async def load_match(match_id: str, *, refused: str | None = None) -> Loaded:
+    """One scoreboard. refused, the reason tracker.gg turned an earlier one down, means
+    that only the cache is used."""
+
     async def fetch() -> dict[str, Any]:
+        if refused:
+            raise TransientError(refused)
         return (await tracker.fetch_match(match_id)).dump()
 
     return await load("match", "", {"id": match_id}, settings.cache_ttl_match_details, fetch)
@@ -794,26 +846,34 @@ async def load_match(match_id: str) -> Loaded:
 async def load_scoreboards(
     entries: list[MatchEntry], origin: Provenance, ctx: Context
 ) -> dict[str, MatchDetails]:
-    """Scoreboards for the given matches, served from cache where possible."""
+    """Scoreboards for the given matches, served from cache where possible.
+
+    Once tracker.gg has turned one down it is not asked again in this call, but
+    the scoreboards in the cache are still used.
+    """
     boards: dict[str, MatchDetails] = {}
-    unavailable = 0
+    unavailable = missing = 0
+    refused: str | None = None
     for done, entry in enumerate(entries, 1):
         try:
-            loaded = await load_match(entry.match_id)
+            loaded = await load_match(entry.match_id, refused=refused)
         except TransientError as exc:
-            # Do not keep knocking when tracker.gg is refusing requests.
-            origin.warnings.append(
-                f"Scoreboards were loaded for {len(boards)} of {len(entries)} matches only: {exc}"
-            )
-            break
+            refused = refused or str(exc)
+            missing += 1
         except TrackerError:
             # Tracker.gg has no scoreboard for this match. The others are still worth having.
             unavailable += 1
         else:
+            if loaded.stale:
+                refused = refused or loaded.warning or "the scrape failed."
             origin.add(loaded, undated=True)
             boards[entry.match_id] = MatchDetails.model_validate(loaded.value)
         with contextlib.suppress(Exception):
             await ctx.report_progress(done, len(entries), f"Loaded match {done}/{len(entries)}")
+    if missing:
+        origin.warnings.append(
+            f"Scoreboards were loaded for {len(boards)} of {len(entries)} matches only: {refused}"
+        )
     if unavailable:
         origin.warnings.append(f"Tracker.gg has no scoreboard for {unavailable} of the matches.")
     return boards
@@ -963,7 +1023,7 @@ async def get_player_overview(
         profile = await load_profile(rid, origin, force=force_refresh)
         season_id = resolve_season(profile, season)
         # A forced profile scrape has already refreshed the default act's stats.
-        is_default = mode == profile.default_playlist and season_id == profile.default_season
+        is_default = is_profile_scope(profile, mode, season_id)
         stats = await load_section(
             rid, "season_stats", mode, season_id, origin, force=force_refresh and not is_default
         )
@@ -1591,25 +1651,23 @@ async def compare_players(
             # Kept apart per player, so that the answer can say whose numbers are old.
             own = Provenance()
             profile = await load_profile(rid, own, force=force_refresh)
-            name = profile.riot_id or str(rid)
-            if name in acts or name in not_ranked:
-                name = str(rid)
+            name = shown_name(profile, rid)
             try:
                 season_id = resolve_season(profile, season)
             except ToolError as exc:
                 raise ToolError(f"{name}: {exc}") from exc
-            is_default = mode == profile.default_playlist and season_id == profile.default_season
+            is_default = is_profile_scope(profile, mode, season_id)
             stats = await load_section(
                 rid, "season_stats", mode, season_id, own, force=force_refresh and not is_default
             )
             origin.include(own)
+            if own.stale:
+                outdated.append(name)
             if not stats or not stats.get("matches"):
                 not_ranked.append(name)
                 continue
             players.append((name, stats))
             acts[name] = season_label(profile, season_id)
-            if own.stale:
-                outdated.append(name)
         if len(players) < 2:
             raise ToolError(
                 f"Fewer than two of these players have {mode} games in that act, so there "
@@ -1634,8 +1692,8 @@ async def compare_players(
             )
         if outdated:
             notes.append(
-                f"A fresh copy could not be fetched for {', '.join(outdated)}, so their "
-                "numbers may be outdated."
+                f"A fresh copy could not be fetched for {', '.join(outdated)}, so what is "
+                "shown for them may be outdated."
             )
         few = [
             f"{row['riot_id']} ({row['matches']})"
@@ -2041,7 +2099,13 @@ async def list_local_replays() -> dict[str, Any]:
             note = (
                 "No replay folder is known on this computer. The game only runs on Windows, "
                 "where it keeps replays in %LOCALAPPDATA%\\VALORANT\\Saved\\Demos. To use "
-                "replay files here, set TRN_REPLAY_DIR to the folder they are in."
+                "replay files here, choose their folder as the Replay folder in this "
+                "extension's settings in Claude Desktop, or set TRN_REPLAY_DIR to it."
+            )
+        elif replays.leads_elsewhere(folder):
+            note = (
+                f"The replay folder {folder} is on another computer, so it is not read. "
+                f"{replays.LOCAL_ONLY}"
             )
         elif not folder.exists():
             note = f"The replay folder {folder} does not exist."
@@ -2052,11 +2116,14 @@ async def list_local_replays() -> dict[str, Any]:
                 f"There are no replay files in {folder}. A replay appears there once it has "
                 "been downloaded in the game."
             )
+        rows = fit([file.describe() for file in files])
+        if len(rows) < len(files):
+            note = f"Only the newest {len(rows)} of the {len(files)} replay files are listed."
         return compact(
             {
                 "folder": str(folder) if folder else None,
                 "count": len(files),
-                "replays": [file.describe() for file in files],
+                "replays": rows,
                 "analysis_available": False,
                 "note": note,
                 "limitations": [replays.LOCAL_ONLY, replays.UNDOCUMENTED],

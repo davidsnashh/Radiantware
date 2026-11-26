@@ -267,3 +267,20 @@ def test_value_that_cannot_be_stored_is_logged_and_keeps_the_old_entry(store, ca
         put(store, "overview", {"players": {JETT}}, 60, ME)
     assert "cache write failed for overview" in caplog.text
     assert value_of(store, "overview", ME) == "kept"
+
+
+def test_an_entry_written_while_the_clock_was_ahead_is_not_trusted(store, clock):
+    clock.advance(30 * 86400)
+    put(store, "overview", "from the future", 600, ME)
+    clock.advance(-30 * 86400)
+
+    assert get(store, "overview", ME) is None
+    assert get(store, "overview", ME, allow_stale=True) is None
+
+
+def test_a_little_clock_drift_keeps_an_entry(store, clock):
+    clock.advance(30)
+    put(store, "overview", "fine", 600, ME)
+    clock.advance(-30)
+
+    assert value_of(store, "overview", ME) == "fine"

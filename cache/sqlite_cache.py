@@ -35,6 +35,8 @@ CREATE INDEX IF NOT EXISTS cache_expires_at ON cache (expires_at);
 Key = tuple[str, str, str]
 
 _SETUP_ATTEMPTS = 5
+# How far ahead of the clock an entry may have been written before it is not trusted.
+_CLOCK_SLACK = 60.0
 
 
 @dataclass(frozen=True, slots=True)
@@ -146,6 +148,9 @@ class SQLiteCache:
             entry = CacheEntry(json.loads(row[0]), row[1], row[2])
         except (sqlite3.Error, OSError, ValueError) as exc:
             log.warning("cache read failed for %s: %s", key[0], exc)
+            return None
+        if entry.created_at > time.time() + _CLOCK_SLACK:
+            # Written while the clock was ahead, so neither its age nor its lifetime holds.
             return None
         if entry.is_expired and not allow_stale:
             return None

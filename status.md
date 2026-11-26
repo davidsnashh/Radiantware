@@ -1,10 +1,10 @@
 # Status
 
-Last updated: 21 November 2026
+Last updated: 26 November 2026
 
 ## Summary
 
-The server is at version 1.1.0. It has 19 working tools and 3 placeholders for replay analysis. The 18 tools of version 1.0.0 were run against the live tracker.gg site and returned real data. What 1.1.0 added could only be tested without the live site, because tracker.gg is rate limiting this connection at the moment. It packs into one file that installs in Claude Desktop, several copies can run side by side, and it has an offline test suite.
+The server is at version 1.1.0. It has 19 tools that read tracker.gg and 3 for replay files, of which one works and two are placeholders. The 18 tools of version 1.0.0 were run against the live tracker.gg site and returned real data. What 1.1.0 added could only be tested without the live site, because tracker.gg is rate limiting this connection at the moment. It packs into one file that installs in Claude Desktop, several copies can run side by side, and it has an offline test suite.
 
 ## What this is
 
@@ -46,13 +46,13 @@ Behind the tools:
 
 - A scraper that uses a real Chrome browser to get through Cloudflare. FlareSolverr can be set up as a backup.
 - A SQLite cache, so the same data is not fetched twice. Overview stats are kept for 45 minutes, agent and map stats for 90 minutes, the match list for 20 minutes and scoreboards for 30 days.
-- Slow and polite requests. One at a time, a random wait of 1.5 to 4 seconds between them, at most 240 per hour, and at most 2 retries when a request fails. When tracker.gg says it is rate limiting, nothing is requested for five minutes, and longer each time it says so again, up to an hour. Every copy that shares the data folder holds back, and a restart does not forget the pause.
-- Every answer built on tracker.gg data says how fresh it is. It comes as `data` plus `meta`, and `meta` tells whether the data was just fetched or came from the cache, how old it is and whether it is stale. A stale answer starts with a warning in plain words. Data that expired more than a week ago is not served at all.
-- Several copies can run at once, which is what Claude Desktop does. Copies that share a data folder keep to those limits together and take turns, so a copy that is waiting is not overtaken by one that keeps asking. Each copy that has a browser open uses its own browser profile.
+- Slow and polite requests. One at a time, a random wait of 1.5 to 4 seconds between them, at most 240 per hour, and at most 2 retries when a request fails. When tracker.gg says it is rate limiting, nothing is requested for five minutes, and longer each time it says so again, up to an hour. Every copy that shares the data folder holds back, a restart does not forget the pause, and a request that was already waiting for its turn is called off too.
+- Every answer built on tracker.gg data says how fresh it is. It comes as `data` plus `meta`, and `meta` tells whether the data was just fetched or came from the cache, how old it is and whether it is stale. A stale answer starts with a warning in plain words. Data that expired more than a week ago is not served at all, and neither is data stored while the computer's clock was ahead.
+- Several copies can run at once, which is what Claude Desktop does. Copies that share a data folder keep to those limits together and take turns: they queue for the turn, and a copy that has just made a request steps back while another is waiting, so two or three copies go strictly in turn. Each copy that has a browser open uses its own browser profile.
 - Two ways to connect: stdio and streamable HTTP.
 - Settings in a `.env` file. Every setting has a default.
-- A Claude Desktop bundle. `manifest.json` describes it, and one zip command packs it into `valorant-trn-stats.mcpb`.
-- An offline test suite of more than 750 tests that runs on made-up sample data.
+- A Claude Desktop bundle. `manifest.json` describes it, and one zip command packs it into `valorant-trn-stats.mcpb`. Its settings in Claude Desktop are the Chrome path, whether the browser window is hidden and the folder with replay files.
+- An offline test suite of more than 850 tests that runs on made-up sample data. A test that would reach tracker.gg fails instead.
 - A README with setup steps, examples and the personal use warning.
 
 The tools give an assistant what it needs for questions like "Which of my 5 most played teammates has the lowest KD on Split?" or "What is my win rate with X compared to without X?"
@@ -77,18 +77,24 @@ The tools give an assistant what it needs for questions like "Which of my 5 most
 - Version 1.1.0 was checked on 21 November 2026 through a real MCP connection with a browser that could not start, so that nothing was sent to tracker.gg. A cached answer, a stale answer with its warning, a comparison of two made-up players and the three replay tools all came back as designed.
 - Two reviews of version 1.1.0 found 3 bugs and about 20 smaller points. The bugs were fixed: a stale answer could report the age of an old finished match, lists of maps and acts that could not be refreshed did not mark an answer as stale, and a replay folder written with `~` was not found. Each has a test now, and putting the bugs back one at a time makes a test fail.
 - Turn-taking between copies was run on 21 November 2026 with two, three and four separate processes on one data folder, each asking back to back with a stand-in for the request. No two requests overlapped, every pause was at least as long as set, and two copies alternated strictly. Before that change a copy that kept asking could overtake a waiting one many times in a row.
+- A second round of two reviews, on 21 November 2026, found 3 more bugs and about 20 smaller points. The bugs were fixed: with FlareSolverr set up, a request could still move on to it during a rate-limit pause; there was no pause between a blocked browser attempt and FlareSolverr (this one dated from before 1.0.0); and a map or agent name that was not on old lists was reported as unknown without saying the lists could not be refreshed. The smaller points were fixed too, among them that a few tests could have reached tracker.gg if a cached entry went missing.
+- Each fix of that round has a test. On 26 November 2026 the bugs and the test gaps the reviewers found in that round and the next were put back one at a time, 64 changes in all, and each one made a test fail.
+- A third round of two reviews, on 26 November 2026, found no way for a request to slip past a pause or to overlap another copy's. It found 2 bugs in the replay paths, which were fixed: a replay folder on a network share was read, and long Windows paths such as `\\?\C:\...` were refused as if they were on another computer. It also found that with three copies a copy that had just made a request could still go before one that was waiting, and that a request blocked by Cloudflare could lose its turn before moving on to FlareSolverr. Both were fixed, along with a few smaller points, and each has a test.
+- Turn-taking was run again on 26 November 2026 with two to four separate processes on one data folder. Two or three copies went strictly in turn once each had made a request, with no pause at all and with pauses of 0.3 to 0.8 seconds. With four copies the waiting ones did not always go in the order they asked, but none was kept out. No two requests overlapped in any run, and no pause was shorter than set.
 - The packed version 1.0.0 was started as two copies with no Chrome path set. Chrome was found by itself, a real match went through the parser correctly, and the requests stayed more than 2 seconds apart.
 
 ## What was not tested
 
 - Version 1.1.0 against the live site. Tracker.gg answered every request with "rate limited" on 21 November 2026, and it had done the same during use from Claude Desktop on 19 November.
 - Every form a rate-limit answer can take. The server recognises the one tracker.gg sent on 21 November. An answer that hides its status behind FlareSolverr, or one the browser cannot read at all, may not start the pause.
+- The Replay folder setting in Claude Desktop. Claude Desktop fills an empty setting with its default, which was checked in its code, but the setting itself was not tried there.
 - Reading a replay file. Nothing reads one yet, and there is no replay file on this Mac.
 - Claude Desktop's own copy of uv (0.9.7). It only downloads that when no uv is installed. Here it used the uv that was already on this machine.
 - A real private profile. The code returns a clear error for one, but none came up during testing.
 - A real Cloudflare block. What the server does after a block was only tested with fake blocks.
 - Console playlists.
-- Windows and Linux, including the file locks that copies use to take turns. Everything was run on macOS with Python 3.12 and 3.14 and uv.
+- Windows and Linux, including the file locks that copies use to take turns, writing the shared files while another copy reads them, and refusing network paths, junctions and links for replays. These were reasoned from the documentation. Everything was run on macOS with Python 3.12 and 3.14 and uv.
+- A forward jump of the computer's clock while two copies are running. The pause between two copies' requests is measured on the wall clock, so such a jump can let one request come sooner than set and lets the hourly count of the copies start over. Each copy still keeps its own pause and its own hourly limit on a clock that cannot jump.
 - Clicking through the MCP Inspector window by hand.
 
 The automated tests only use made-up sample data. The checks against real player data used throwaway scripts, and those were deleted.

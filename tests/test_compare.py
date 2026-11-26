@@ -369,3 +369,83 @@ def test_two_ids_that_show_the_same_name_keep_their_own_act():
         BRIM[0]: "E26: A5",
         "Name Sake#TST": "E26: A4",
     }
+
+
+def test_points_are_rounded_half_up_the_way_it_is_done_by_hand():
+    players = [("One#TST", {"acs": 100.0}), ("Two#TST", {"acs": 80.125})]
+
+    two = analysis.compare_players(players, {"acs": 1})["ranking"][1]
+
+    assert two["breakdown"]["acs"]["points"] == 80.13
+
+
+@pytest.mark.parametrize("odd", [-1.0, float("inf"), float("nan"), 10**400, None, "250", True])
+def test_a_stat_value_that_is_not_an_amount_is_left_out(odd):
+    strange = ("Odd One#TST", {**JETT[1], "acs": odd})
+
+    result = analysis.compare_players([BRIM, strange])
+
+    assert result["left_out"] == {"acs": "no value for Odd One#TST"}
+
+
+def test_a_weight_that_vanishes_next_to_a_left_out_one_is_refused_clearly():
+    lacking = ("Omen Clature#SHDW", {"acs": 210.0, "kd": 1.0, "matches": 9})
+
+    with pytest.raises(ValueError, match="too small"):
+        analysis.compare_players([BRIM, lacking], {"acs": 1e-200, "econ_rating": 1e200})
+
+
+@pytest.mark.parametrize(
+    ("weights", "complaint"),
+    [({"acs": 10**400}, "finite"), ({"acs": 10**308, "kd": 10**308}, "too large")],
+)
+def test_whole_number_weights_too_large_for_a_float_are_refused(weights, complaint):
+    with pytest.raises(ValueError, match=complaint):
+        analysis.compare_players([BRIM, JETT], weights)
+
+
+def test_five_matches_are_enough_and_four_are_few():
+    remember(*BRIM)
+    remember("Five Games#TST", {**JETT[1], "matches": 5})
+    remember("Four Games#TST", {**SAGE[1], "matches": 4})
+
+    note = compare(BRIM[0], "Five Games#TST", "Four Games#TST")["data"]["note"]
+
+    assert "Four Games#TST (4)" in note
+    assert "Five Games" not in note
+
+
+def test_a_player_with_stats_but_no_matches_is_not_ranked():
+    remember(*BRIM)
+    remember(*JETT)
+    remember("No Games#TST", {"acs": 300.0, "kd": 2.0, "kast": 80.0, "adr": 200.0, "matches": 0})
+
+    data = compare(BRIM[0], JETT[0], "No Games#TST")["data"]
+
+    assert data["not_ranked"] == ["No Games#TST"]
+
+
+def test_a_player_left_unranked_on_old_data_is_named_as_well(monkeypatch):
+    monkeypatch.setattr(server, "tracker", Unreachable())
+    remember(*BRIM)
+    remember(*JETT)
+    remember("Gone Quiet#TST", {}, ttl=0)
+
+    data = compare(BRIM[0], JETT[0], "Gone Quiet#TST")["data"]
+
+    assert data["not_ranked"] == ["Gone Quiet#TST"]
+    assert "could not be fetched for Gone Quiet#TST" in data["note"]
+
+
+def test_a_profile_that_names_a_player_listed_later_does_not_merge_two_rows():
+    remember("Old Name#TST", dict(JETT[1]), shown_as=BRIM[0])
+    remember(*BRIM)
+
+    data = compare("Old Name#TST", BRIM[0])["data"]
+
+    assert sorted(row["riot_id"] for row in data["ranking"]) == sorted(["Old Name#TST", BRIM[0]])
+
+
+def test_a_sum_of_weights_too_large_for_a_float_is_refused_clearly():
+    with pytest.raises(ValueError, match="too large"):
+        analysis.compare_players([BRIM, JETT], {"acs": 10**308, "kd": 10**308, "adr": 1.0})
