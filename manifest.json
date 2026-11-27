@@ -38,7 +38,7 @@
     "replay_dir": {
       "type": "directory",
       "title": "Replay folder",
-      "description": "Folder with Valorant replay files (.vrf or .dem), for the replay tools. Leave empty to use the game's own folder, which only exists on Windows.",
+      "description": "Folder with Valorant replay files (.vrf or .dem), for the replay tools. Only files in this folder are read. Leave empty to use the game's own folder, which only exists on Windows.",
       "default": ""
     }
   }

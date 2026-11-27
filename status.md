@@ -4,7 +4,7 @@ Last updated: 26 November 2026
 
 ## Summary
 
-The server is at version 1.1.0. It has 19 tools that read tracker.gg and 3 for replay files, of which one works and two are placeholders. The 18 tools of version 1.0.0 were run against the live tracker.gg site and returned real data. What 1.1.0 added could only be tested without the live site, because tracker.gg is rate limiting this connection at the moment. It packs into one file that installs in Claude Desktop, several copies can run side by side, and it has an offline test suite.
+The server is at version 1.1. It has 19 tools that read tracker.gg and 3 for replay files. The first replay tool lists the files in the replay folder, and the other two check a file and say what is planned, since nothing reads replays yet. The 18 tools of version 1.0.0 were run against the live tracker.gg site and returned real data. What 1.1 added could only be tested without the live site, because tracker.gg was rate limiting this connection. It packs into one file that installs in Claude Desktop, several copies can run side by side, and it has an offline test suite.
 
 ## What this is
 
@@ -32,11 +32,11 @@ Nineteen working tools:
 - `get_premier_team`: a Premier team with its players, stages and matches
 - `get_game_data`: lists of agents, maps, weapons and acts
 - `search_player`: find a Riot ID from a name
-- `compare_players`: two to ten players ranked by a weighted score, with what each stat added and why one is ahead of the next
+- `compare_players`: who is better. Two to ten players ranked on the same act, or on one map, by a weighted score, with what each stat added, why one is ahead of the next, and who could not be ranked and why
 
-Three tools for replay files. The first lists the files. The other two are placeholders that answer "not built yet" and say what is planned:
+Three tools for replay files. They only use files in the replay folder. The first lists them. The other two check a file and answer "not built yet" with what is planned, and start reading once a reader for the format is plugged in:
 
-- `list_local_replays`: the replay files on this computer. This one works.
+- `list_local_replays`: the replay files in the replay folder. This one works.
 - `analyze_replay`: questions about one match from its replay
 - `get_utility_effectiveness`: what a player's abilities achieved, for example how many flashes blinded an enemy
 
@@ -47,12 +47,12 @@ Behind the tools:
 - A scraper that uses a real Chrome browser to get through Cloudflare. FlareSolverr can be set up as a backup.
 - A SQLite cache, so the same data is not fetched twice. Overview stats are kept for 45 minutes, agent and map stats for 90 minutes, the match list for 20 minutes and scoreboards for 30 days.
 - Slow and polite requests. One at a time, a random wait of 1.5 to 4 seconds between them, at most 240 per hour, and at most 2 retries when a request fails. When tracker.gg says it is rate limiting, nothing is requested for five minutes, and longer each time it says so again, up to an hour. Every copy that shares the data folder holds back, a restart does not forget the pause, and a request that was already waiting for its turn is called off too.
-- Every answer built on tracker.gg data says how fresh it is. It comes as `data` plus `meta`, and `meta` tells whether the data was just fetched or came from the cache, how old it is and whether it is stale. A stale answer starts with a warning in plain words. Data that expired more than a week ago is not served at all, and neither is data stored while the computer's clock was ahead.
+- Every answer comes as `data` plus `meta`. For tracker.gg data `meta` tells whether it was just fetched or came from the cache, how old it is and whether it is stale. Replay answers say they were read from this computer. A stale answer starts with a warning in plain words. Data that expired more than a week ago is not served at all, and neither is data stored while the computer's clock was ahead.
 - Several copies can run at once, which is what Claude Desktop does. Copies that share a data folder keep to those limits together and take turns: they queue for the turn, and a copy that has just made a request steps back while another is waiting, so two or three copies go strictly in turn. Each copy that has a browser open uses its own browser profile.
 - Two ways to connect: stdio and streamable HTTP.
 - Settings in a `.env` file. Every setting has a default.
 - A Claude Desktop bundle. `manifest.json` describes it, and one zip command packs it into `valorant-trn-stats.mcpb`. Its settings in Claude Desktop are the Chrome path, whether the browser window is hidden and the folder with replay files.
-- An offline test suite of more than 850 tests that runs on made-up sample data. A test that would reach tracker.gg fails instead.
+- An offline test suite of more than 950 tests that runs on made-up sample data. A test that would reach tracker.gg fails instead.
 - A README with setup steps, examples and the personal use warning.
 
 The tools give an assistant what it needs for questions like "Which of my 5 most played teammates has the lowest KD on Split?" or "What is my win rate with X compared to without X?"
@@ -74,21 +74,35 @@ The tools give an assistant what it needs for questions like "Which of my 5 most
 - Two copies were run at the same time on one data folder, on 19 November 2026. Both got their answers, each used its own browser profile, and their requests stayed at least 1.5 seconds apart.
 - Writing the test suite turned up 5 small bugs in the parser and the round statistics. All were fixed, and each has a test now.
 - A review of the code for running several copies found 1 bug and 6 smaller points. All were fixed, and the reviewer's own stress tests pass now.
-- Version 1.1.0 was checked on 21 November 2026 through a real MCP connection with a browser that could not start, so that nothing was sent to tracker.gg. A cached answer, a stale answer with its warning, a comparison of two made-up players and the three replay tools all came back as designed.
-- Two reviews of version 1.1.0 found 3 bugs and about 20 smaller points. The bugs were fixed: a stale answer could report the age of an old finished match, lists of maps and acts that could not be refreshed did not mark an answer as stale, and a replay folder written with `~` was not found. Each has a test now, and putting the bugs back one at a time makes a test fail.
+- Version 1.1 was checked on 21 November 2026 through a real MCP connection with a browser that could not start, so that nothing was sent to tracker.gg. A cached answer, a stale answer with its warning, a comparison of two made-up players and the three replay tools all came back as designed.
+- Two reviews of version 1.1 found 3 bugs and about 20 smaller points. The bugs were fixed: a stale answer could report the age of an old finished match, lists of maps and acts that could not be refreshed did not mark an answer as stale, and a replay folder written with `~` was not found. Each has a test now, and putting the bugs back one at a time makes a test fail.
 - Turn-taking between copies was run on 21 November 2026 with two, three and four separate processes on one data folder, each asking back to back with a stand-in for the request. No two requests overlapped, every pause was at least as long as set, and two copies alternated strictly. Before that change a copy that kept asking could overtake a waiting one many times in a row.
 - A second round of two reviews, on 21 November 2026, found 3 more bugs and about 20 smaller points. The bugs were fixed: with FlareSolverr set up, a request could still move on to it during a rate-limit pause; there was no pause between a blocked browser attempt and FlareSolverr (this one dated from before 1.0.0); and a map or agent name that was not on old lists was reported as unknown without saying the lists could not be refreshed. The smaller points were fixed too, among them that a few tests could have reached tracker.gg if a cached entry went missing.
 - Each fix of that round has a test. On 26 November 2026 the bugs and the test gaps the reviewers found in that round and the next were put back one at a time, 64 changes in all, and each one made a test fail.
 - A third round of two reviews, on 26 November 2026, found no way for a request to slip past a pause or to overlap another copy's. It found 2 bugs in the replay paths, which were fixed: a replay folder on a network share was read, and long Windows paths such as `\\?\C:\...` were refused as if they were on another computer. It also found that with three copies a copy that had just made a request could still go before one that was waiting, and that a request blocked by Cloudflare could lose its turn before moving on to FlareSolverr. Both were fixed, along with a few smaller points, and each has a test.
 - Turn-taking was run again on 26 November 2026 with two to four separate processes on one data folder. Two or three copies went strictly in turn once each had made a request, with no pause at all and with pauses of 0.3 to 0.8 seconds. With four copies the waiting ones did not always go in the order they asked, but none was kept out. No two requests overlapped in any run, and no pause was shorter than set.
+- On 26 November 2026 `compare_players` was reworked. Everyone is now compared on the same act, the one being played now unless another is named, and on one map if asked. It takes `min_games`, uses the new default weights (ACS 0.3, K/D 0.25, KAST 0.2, ADR 0.15, win rate 0.1), and its answer has a one-line summary, how fresh each player's numbers are, and the reason for every player it could not rank. The replay tools were changed to use only files in the replay folder.
+- An independent review of that work confirmed 34 points and refuted none. Each point was checked by a second reviewer who tried to refute it. Two of them were the same bug, so there were 4 bugs. A weight too small to count was refused only after the players had been fetched. Three were in the replay paths and were simulated for Windows: a device path such as `\\.\C:\..\UNC\server\share` was not seen as a network path, a link to a share reached through a folder link followed by `..` or a trailing dot was followed, and a file whose modified time a date cannot hold made the listing fail. The gaps it found:
+  - after one failed request, every other player was still requested, with full retries
+  - one player without the weighted stats failed the whole comparison
+  - `tracker_score` with `map_name` failed only after fetching
+  - an act that had ended was not pointed out
+  - paths outside the replay folder were looked at before being refused
+  - a read error in a future replay reader would have come out as an unexpected error
+  - pasted curly quotes and invisible marks were not cleaned
+  All of it was fixed, along with the smaller points (wording, more spellings of stat names, ties in the summary, and the version the server reports), and each fix has a test.
+- The bugs of this work were then put back one at a time, 65 changes in all: 35 for the first version of the rework and 30 for the fixes. Each one makes a test fail now. Five got through at first. Four tests were added for them, and the fifth was an entry that changed nothing, which was taken out.
+- The rebuilt bundle was unpacked and started the way Claude Desktop starts it, with a rate-limit pause on record so that nothing could reach tracker.gg. Over a real MCP connection it reported version 1.1.0 and 22 tools. Comparisons came from the cache, with the warning where the cache was old. A weight that cannot be used was refused before any request. The replay tools refused network paths, device paths with dots and paths outside the replay folder.
 - The packed version 1.0.0 was started as two copies with no Chrome path set. Chrome was found by itself, a real match went through the parser correctly, and the requests stayed more than 2 seconds apart.
 
 ## What was not tested
 
-- Version 1.1.0 against the live site. Tracker.gg answered every request with "rate limited" on 21 November 2026, and it had done the same during use from Claude Desktop on 19 November.
+- Version 1.1 against the live site. Tracker.gg answered every request with "rate limited" on 21 November 2026, and it had done the same during use from Claude Desktop on 19 November.
 - Every form a rate-limit answer can take. The server recognises the one tracker.gg sent on 21 November. An answer that hides its status behind FlareSolverr, or one the browser cannot read at all, may not start the pause.
 - The Replay folder setting in Claude Desktop. Claude Desktop fills an empty setting with its default, which was checked in its code, but the setting itself was not tried there.
 - Reading a replay file. Nothing reads one yet, and there is no replay file on this Mac.
+- `compare_players` on live data. Whether the act IDs in tracker.gg's reference lists are the ones its profiles use was not seen live. The code also matches an act by its episode and act number, and the tool for the rank distribution already relies on those IDs.
+- The Windows side of the replay path checks: mapped network drives, volumes named by their ID, device paths, and the way Windows reads `..` and trailing dots. They were simulated on macOS by patching the platform and the drive lookup.
 - Claude Desktop's own copy of uv (0.9.7). It only downloads that when no uv is installed. Here it used the uv that was already on this machine.
 - A real private profile. The code returns a clear error for one, but none came up during testing.
 - A real Cloudflare block. What the server does after a block was only tested with fake blocks.
@@ -106,6 +120,7 @@ The automated tests only use made-up sample data. The checks against real player
 - Very long answers are shortened to fit, and the answer says when that happened.
 - Replays cannot be read yet. They are also local only: a replay exists on the computer of someone who played the match, and other players' replays cannot be fetched.
 - A comparison is relative to the players in it. It says who is ahead in that group, not how good anyone is in general.
+- A comparison puts everyone on the act being played now unless another is named. Early in an act few players have five matches in it, so the answer then suggests an earlier act, all acts, or a lower `min_games`.
 - Kill positions are map coordinates. Tracker.gg does not name the place, so nothing says "A Main". Only spike plants have a site.
 - It is slow on purpose. Loading 20 new matches takes about a minute the first time. After that they come from the cache.
 - At most three copies can have a browser open at the same moment. A fourth gets an error until another one has been idle for two minutes.
@@ -138,8 +153,8 @@ The README has the full setup steps and every setting.
 
 ## What is next
 
-- Install version 1.1.0 in Claude Desktop. Version 0.1.0 is installed there now. Pack it as in the README, double-click `valorant-trn-stats.mcpb` and confirm the update.
-- Wait for tracker.gg to stop rate limiting this connection, then try 1.1.0 on your own account.
+- Install version 1.1 in Claude Desktop. Version 0.1.0 is installed there now. Pack it as in the README, double-click `valorant-trn-stats.mcpb` and confirm the update.
+- Wait for tracker.gg to stop rate limiting this connection, then try 1.1 on your own account.
 - Build the replay reader, if the replay format can be worked out.
 - Try a private profile and a console playlist when the chance comes up.
 - Check from time to time that tracker.gg has not changed its site.

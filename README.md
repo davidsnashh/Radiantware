@@ -2,10 +2,10 @@
 
 <h1><img src="assets/banner.svg" alt="Radiantware Valorant-TRN-MCP" width="100%"></h1>
 
-An MCP server that gives LLM reasoning access to structured Valorant statistics, scraped from
+An MCP server that lets an AI assistant read Valorant stats from
 [tracker.gg](https://tracker.gg/valorant).
 
-![version](https://img.shields.io/badge/version-1.1.0-ff5a66?style=flat-square)
+![version](https://img.shields.io/badge/version-1.1-ff5a66?style=flat-square)
 ![python](https://img.shields.io/badge/python-3.11%2B-3776ab?style=flat-square)
 ![platform](https://img.shields.io/badge/platform-macOS-8b949e?style=flat-square)
 ![mcp](https://img.shields.io/badge/MCP-server-24292f?style=flat-square)
@@ -18,8 +18,7 @@ An MCP server that gives LLM reasoning access to structured Valorant statistics,
 
 ## What you can ask
 
-Give your Riot ID once, then ask in plain words. The assistant picks the tools
-and does the adding up.
+Give your Riot ID once, then ask.
 
 - "Which of my 5 most played teammates has the lowest KD on Split?"
 - "Who has the highest ACS when I play with them on Ascent?"
@@ -33,26 +32,26 @@ and does the adding up.
 - "Is my K/D going up or down this month, and what was my best game ever?"
 - "What share of players is my rank in the top of?"
 - "Which agent should I pick on Bind this act?"
+- "Who is better on Split this act, me or Friend#NA1?"
 
 ## What you get
 
-- **19 tools.** Your profile, agents, maps and weapons, your matches, your
-  teammates, rank history, leaderboards and more, plus three placeholders for
-  replay files.
+- **19 tools** for your profile, agents, maps, weapons, matches, teammates,
+  rank history and leaderboards, plus three for replay files.
 - **Round by round.** Every round of a match: who bought what, the plant and
   the defuse, and each kill in order.
-- **Teammate analysis.** Who you play with most, how they do, and your record
-  with and without each of them.
-- **Polite by design.** One request at a time with a pause in between, and
-  never more than 240 an hour.
-- **Quick the second time.** Results are kept on your computer. A finished
-  match stays for 30 days.
-- **Honest about freshness.** Every answer says whether it was just fetched or
-  came from the cache, and warns in plain words when it may be out of date.
-- **Shows its working.** A comparison ranks players by weights you choose and
-  shows what every stat added to the score.
-- **Yours to run.** A small server and your own Chrome, on your own machine.
-  The server needs no account and no API key.
+- **Teammates.** Who you play with most, how they do, and your record with and
+  without each of them.
+- **Comparisons.** Who is better, on the same act and on one map if you ask,
+  by weights you choose, with what every stat added to the score.
+- **Rate limited.** One request at a time with a pause in between, and never
+  more than 240 an hour.
+- **Cached.** Results are kept on your computer. A finished match stays for 30
+  days.
+- **Freshness.** Every answer says whether it was fetched now or came from the
+  cache, and warns when it may be out of date.
+- **Local.** A small server and your own Chrome, on your own machine. No
+  account and no API key.
 
 ## Quick start
 
@@ -110,7 +109,7 @@ only been tested on macOS. Steps for Windows are [further down](#on-windows).
    is slower than the later ones, because Chrome has to start in the
    background.
 
-It stays installed, so from then on just open Claude Desktop and ask. After
+It stays installed: from then on, open Claude Desktop and ask. After
 updating or changing the code, repeat steps 4 and 5. More about the
 bundle and about other MCP clients is under
 [Other ways to run it](#other-ways-to-run-it).
@@ -182,26 +181,27 @@ On Windows the data is kept in `.valorant-trn-mcp` in your user folder.
 | `get_teammate_stats` | Your most played teammates, their stats, and your record with and without each |
 | `get_top_teammates` | Tracker.gg's own list of who you play with most, and how you do solo or in a party |
 | `get_premier_team` | A Premier team: standing, players, stages and recent matches |
-| `compare_players` | Two to ten players ranked by a weighted score, with what each stat added |
+| **Comparing players** | |
+| `compare_players` | Who is better: two to ten players ranked on the same act, and on one map if asked, by a weighted score, with what each stat added |
 | **The bigger picture** | |
 | `get_rank_distribution` | How many players are in each rank, and which top percent a rank is |
 | `get_leaderboard` | The ranked leaderboard of a region |
 | `get_meta_insights` | Which agents and maps are strong across all tracked matches |
 | `get_game_data` | Lists of agents, maps, weapons and acts |
 | `search_player` | Find a Riot ID from a name |
-| **Replays, not built yet** | |
-| `list_local_replays` | The replay files on this computer |
-| `analyze_replay` | A placeholder that says what replay analysis will answer |
-| `get_utility_effectiveness` | A placeholder for what your abilities achieved in a match |
+| **Replays** | |
+| `list_local_replays` | The replay files in the replay folder |
+| `analyze_replay` | Checks a replay file. Reading one is not built yet |
+| `get_utility_effectiveness` | What your abilities achieved in a match. Not built yet |
 
-Every parameter is listed under [Using the tools](#using-the-tools). The three
-replay tools cannot read a replay yet, and replays only ever exist on the
-computer of someone who played the match: see [Replays](#replays).
+Every parameter is listed under [Using the tools](#using-the-tools). Replays
+only exist on the computer of someone who played the match, and none can be
+read yet: see [Replays](#replays).
 
 ## How it works
 
 Tracker.gg has no public Valorant API, and Riot's official API is not usable
-for this. The server therefore drives a real browser session, reads the same
+for this. So the server drives a real browser session, reads the same
 JSON the tracker.gg profile pages load, and exposes it as MCP tools with a
 SQLite cache in front. The assistant combines the tools to answer your
 question.
@@ -215,12 +215,10 @@ flowchart LR
     chrome --> site["tracker.gg"]
 ```
 
-It is slow on purpose. Twenty new matches take about a minute the first time
-and come from the cache after that.
+Twenty new matches take about a minute the first time and come from the cache
+after that.
 
 ## Reference
-
-Everything below is detail. Open what you need.
 
 <a id="using-the-tools"></a>
 <details>
@@ -248,36 +246,35 @@ Everything below is detail. Open what you need.
 | `get_premier_team(riot_id, roster_id, detailed)` | A Premier team: standing, players, stages and recent matches |
 | `get_game_data(kind)` | Reference lists: agents, maps, weapons, acts, playlists |
 | `search_player(query)` | Riot IDs matching a name |
-| `compare_players(riot_ids, weights, playlist, season, force_refresh)` | A ranking by weighted score, with a breakdown per stat and the lead over the next player |
-| `list_local_replays()` | Replay files on this computer, newest first |
+| `compare_players(riot_ids, weights, playlist, act, map_name, min_games, force_refresh)` | A ranking by weighted score on one act, and one map if asked, with a breakdown per stat, the lead over the next player, and who could not be ranked and why |
+| `list_local_replays(limit)` | Replay files in the replay folder, newest first |
 | `analyze_replay(path, questions)` | Status `not_implemented`, with what is planned |
 | `get_utility_effectiveness(path)` | Status `not_implemented`, with what is planned |
 
-Every tool returns a JSON object with the answer under `data`. Answers that
-use tracker.gg data also carry `meta`, which says how fresh they are (see
-below). The replay tools only look at files on this computer, so theirs come
-without it. Percentages are on a 0-100 scale. `season` accepts `current`, `all`, or an act such as
-`E26: A5`. The rank distribution and the leaderboard are per act, so they take
-`current` or an act, not `all`.
+Every tool returns a JSON object with the answer under `data` and a `meta`
+block that says where it came from and how fresh it is (see below).
+Percentages are on a 0-100 scale. `season`, and `act` in `compare_players`,
+accept `current`, `all`, or an act such as `E26: A5`. The rank distribution and
+the leaderboard are per act, so they take `current` or an act, not `all`.
 
 ### How fresh an answer is
 
-Every answer that uses tracker.gg data carries a `meta` block:
+Every answer carries a `meta` block:
 
 | Field | Meaning |
 | --- | --- |
-| `source` | `live` when something was scraped for this answer, `cache` when all of it came from the cache |
+| `source` | `live` when something was scraped for this answer, `cache` when all of it came from the cache, `local` for the replay tools, which read files on this computer every time |
 | `cached_at`, `age_seconds` | When the oldest part of the data was scraped, and how long ago that is |
 | `is_stale` | `true` when a scrape failed and older data was served in its place |
 | `stale_reason` | `scrape_failed` for stale data, `within_ttl` for cached data that is still within its lifetime, `null` for live data |
 | `ttl_remaining_seconds` | How long until the data is due for a refresh. `0` once it is past its lifetime |
 | `warnings` | Anything that went wrong, in words. Missing when nothing did |
-| `provider` | Always `tracker.gg` |
+| `provider` | `tracker.gg`, or `this computer` for the replay tools |
 
-What you can rely on:
+Guarantees:
 
 - A stale answer never looks like a fresh one. `is_stale` is `true`, and the
-  answer starts with a line in plain words before the JSON, for example
+  answer starts with a warning line before the JSON, for example
   "⚠️ This data is from the cache and may be outdated (scraped 18 days ago).
   A fresh copy could not be fetched: ..." followed by the reason. The same
   line is the first entry of `warnings`. Its age is the age of the part that
@@ -293,7 +290,7 @@ What you can rely on:
   as long as something else is part of the answer. When one of them could not
   be refreshed, the answer is stale all the same.
 - A map, agent or act that is not on lists that could not be refreshed is
-  reported with how old those lists are, since it may simply be new.
+  reported with how old those lists are, since it may be new.
 - Data that expired more than a week ago is never served, stale or not, and
   neither is data stored while the computer's clock was more than a minute
   ahead.
@@ -302,38 +299,55 @@ What you can rely on:
 
 ### Comparing players
 
-`compare_players` ranks two to ten players on their stats for an act and shows
-the working, so that it is clear why one player is above another.
+`compare_players` answers "who is better?" for two to ten players and shows the
+working, so that it is clear why one player is above another.
 
+- Everyone is compared on the same act: the one being played now, or the one
+  named in `act` (`"E26: A4"`, or `"all"` for all acts together). With
+  `map_name` only their matches on that map count. When the act being played
+  has ended and tracker.gg lists no newer one yet, a note says so.
 - For each weighted stat the best value among the players is worth 100 points.
-  The others get their own value as a percentage of it.
-- A stat's contribution is its weight times those points, and a score is the
-  sum of the contributions. The numbers shown are the numbers used: points are
-  rounded to two decimals and weights to four before anything is multiplied,
-  so every contribution and score can be worked out again from the answer. A
-  lead of a few hundredths means nothing.
-- `ahead_of_next` says by how much a player leads the next one, and how much of
-  that lead comes from each stat. A negative number is a stat the next player
-  is better at.
-- Without `weights` it uses ACS 0.4, K/D 0.3, KAST 0.2 and ADR 0.1, and says so
-  with `default_weights`. Weights you pass are scaled to add up to 1. A
-  weight smaller than about a twenty-thousandth of the weights of the stats
-  that can be compared is too small to count and is refused.
-- The stats that can be weighed are `acs`, `adr`, `kd`, `kda`, `kast`,
-  `hs_pct`, `win_rate`, `round_win_rate`, `entry_success_rate`, `econ_rating`
-  and `tracker_score`. For all of them more is better.
+  The others get their own value as a percentage of it. A stat's contribution
+  is its weight times those points, and a score is the sum of the
+  contributions, so 100 is the best at every weighted stat. Players with the
+  same score share a rank.
+- Without `weights` it uses ACS 0.3, K/D 0.25, KAST 0.2, ADR 0.15 and win rate
+  0.1. The answer has the weights asked for (`weights_given`, the defaults when
+  none were passed) and the weights as applied (`weights`), which add up to 1.
+  Names such as `ACS`, `K/D ratio` or `Win %` are understood.
+- These are refused before anything is fetched: a weight that is negative, not
+  a number, or smaller than about a twenty-thousandth of the others, and
+  `tracker_score` together with `map_name`, since tracker.gg keeps that score
+  per act only.
+- The numbers shown are the numbers used: points are rounded to two decimals
+  and weights to four before anything is multiplied, so every contribution and
+  score can be worked out again from the answer.
+- `summary` says in a sentence or two who came first and why. Players less
+  than two points apart are called too close to call.
+- `ahead_of_next` splits a player's lead over the next one by stat. A negative
+  number is a stat the next player is better at. The last player has none.
+- Players who cannot be ranked are listed under `not_ranked` with a reason:
+  `private_profile`, `not_found`, `unavailable` (tracker.gg could not be
+  reached and nothing is cached), `rejected`, `no_games`, `too_few_games`
+  (fewer than `min_games`, 5 unless set) or `missing_stats` (none of the
+  weighted stats). The others are still compared. With fewer than two left,
+  the call fails and says why for each player, and what might help.
+- Once tracker.gg fails to answer for one player, the others come from the
+  cache only, so that one outage does not cost a round of retries per player.
 - A stat that one of the players has no value for is left out for everyone and
-  listed under `left_out`. Players without games in that act are listed under
-  `not_ranked`, and `note` points out players with fewer than five matches.
-- A player whose numbers could not be refreshed has `stale: true` in the
-  ranking and is named in `note`.
+  listed under `left_out`, and the other weights are scaled up again.
+- `notes` points out players with fewer than 20 matches, samples of very
+  different size (one at least three times another that is under 50 matches),
+  the players not ranked, and numbers that could not be refreshed. Each
+  player's `freshness` says where their numbers came from and how old they
+  are.
 
 The points are relative to the players being compared. They say who is ahead
 in this group and by how much, not how good anyone is in general.
 
 ### Headline numbers and the full sheet
 
-Tracker.gg sends far more than fits in a readable answer, so most tools
+Tracker.gg sends more than fits in a readable answer, so most tools
 return the headline numbers by default and the full stat sheet with
 `detailed=true`. Asking for detail costs no extra requests, only a longer
 answer. Fields tracker.gg has no value for are left out.
@@ -351,8 +365,9 @@ multi-kills, trades, survival, economy and ability casts without it. A
 detailed agent or map table is limited to the five most played unless you
 name the rows you want (`agents=["Jett"]`, `maps=["Split"]`).
 
-MCP clients reject or cut off very long answers, so a list that would run
-past roughly 18,000 tokens is shortened and a `note` in the answer says so.
+MCP clients reject or cut off long answers, so a list that would run
+past roughly 18,000 tokens is shortened and a `note` in the answer says so
+(in `list_local_replays`, an entry in `notes`).
 For the match history the note gives the `skip` value that continues where
 the answer stopped.
 
@@ -461,6 +476,9 @@ a round is marked `away` in it and has no buy.
 
 // The same, counting only duels and headshots
 {"tool": "compare_players", "arguments": {"riot_ids": ["Player#NA1", "Friend#NA1"], "weights": {"kd": 2, "hs_pct": 1}}}
+
+// Two players on Split over all acts, counting anyone with ten matches there
+{"tool": "compare_players", "arguments": {"riot_ids": ["Player#NA1", "Friend#NA1"], "map_name": "Split", "act": "all", "min_games": 10}}
 ```
 
 Riot IDs are accepted as `Name#TAG`, with stray spaces, URL-encoded
@@ -524,7 +542,7 @@ The same names are used in every tool.
 
 - Python 3.11 or newer
 - Google Chrome, or the Chromium build that patchright can download
-- [uv](https://docs.astral.sh/uv/) (recommended) or pip
+- [uv](https://docs.astral.sh/uv/) or pip
 - Node.js, only for the MCP Inspector (`mcp dev`)
 
 ### Installation
@@ -642,7 +660,7 @@ Copy `.env.example` to `.env`. Everything is optional.
 | `TRN_BACKEND` | `playwright` | Set to `flaresolverr` to make it the primary |
 | `TRN_FLARESOLVERR_TIMEOUT_MS` | `60000` | FlareSolverr challenge timeout |
 | `TRN_DATA_DIR` | `.data` | SQLite cache, browser profiles and the pacing shared between copies |
-| `TRN_REPLAY_DIR` | | Folder with replay files for the replay tools, for example `~/replays`. Empty means the game's own folder, which only exists on Windows |
+| `TRN_REPLAY_DIR` | | Folder with replay files for the replay tools, for example `~/replays`. Only files in it are read. Empty means the game's own folder, which only exists on Windows |
 | `TRN_LOG_LEVEL` | `INFO` | Logs go to stderr |
 | `MCP_TRANSPORT` / `MCP_HOST` / `MCP_PORT` | `stdio` / `127.0.0.1` / `8000` | Transport defaults |
 
@@ -661,12 +679,12 @@ Tracker.gg sits behind Cloudflare. What was observed while building this:
 - The same endpoint answers normally when the request is made by a page on
   tracker.gg in a real Chrome session, which is what the site itself does.
 
-So the server opens one tiny document on tracker.gg in a persistent Chrome
+So the server opens one small document on tracker.gg in a persistent Chrome
 profile and issues `fetch()` calls from it. No profile page is ever rendered,
 which also means no ads or analytics are loaded on your behalf.
 
 Browser automation goes through [patchright](https://github.com/Kaliiiiiiiiii-Vinyzu/patchright-python),
-a drop-in Playwright build without the usual automation fingerprints (plain
+a Playwright build without the usual automation fingerprints (plain
 Playwright is used if patchright is not installed). Headless Chrome is only
 challenged because its user agent says `HeadlessChrome`, so the server reads
 the real user agent once and relaunches with that word removed.
@@ -680,7 +698,7 @@ waits up to `TRN_CHALLENGE_TIMEOUT` for it to clear. If it does not:
 A block is never retried. The blocked backend is left alone for five minutes,
 during which calls fail fast (or go straight to the fallback) instead of
 knocking again. Setting `TRN_HEADLESS=false` shows the browser, which passes
-more easily and lets you solve a challenge by hand. The clearance is stored in
+more often and lets you solve a challenge by hand. The clearance is stored in
 the profile under `TRN_DATA_DIR`.
 
 ### FlareSolverr (optional)
@@ -737,11 +755,11 @@ Approximate cost of a call on a cold cache:
 | `get_stat_history`, `get_leaderboard`, `get_rank_distribution` | 1 |
 | `get_meta_insights` | 2 |
 | `get_premier_team` | 1, plus 1 to look the team up from a player |
-| `compare_players` | 1 per player, or 2 for all acts, another act or another playlist |
+| `compare_players` | 1 per player, or 2 for all acts, another act, another playlist or one map. Once a request fails, the other players come from the cache only |
 | The replay tools | 0. They only look at files on this computer |
-| `get_game_data`, and the first use of a map, agent or act filter | 1, then nothing for a week. They are fetched again sooner when the act ends or a name is not on them |
+| `get_game_data`, and the first comparison or the first use of a map, agent or act filter | 1, then nothing for a week. They are fetched again sooner when the act ends or a name is not on them |
 
-Scoreboards dominate. Twenty new matches take roughly a minute, after which
+Scoreboards cost the most. Twenty new matches take about a minute, after which
 they are served from the cache for 30 days. If your MCP client gives up on a
 long call, run it again: everything fetched so far has been kept. Once
 tracker.gg turns one scoreboard down, the rest of that call is answered from
@@ -772,13 +790,12 @@ players, so teammate analysis covers them.
 
 <a id="replays"></a>
 <details>
-<summary><b>Replays</b> &nbsp;·&nbsp; not built yet, and local only</summary>
+<summary><b>Replays</b> &nbsp;·&nbsp; local only, and not read yet</summary>
 
-Three tools are placeholders for analysing a match from its replay file:
-`list_local_replays`, `analyze_replay` and `get_utility_effectiveness`. The
-first one works and lists the files. The other two check the file and answer
-with status `not_implemented`, what is planned, and which tools answer similar
-questions today.
+Three tools work with replay files: `list_local_replays`, `analyze_replay` and
+`get_utility_effectiveness`. The first lists the files in the replay folder.
+The other two check a file and answer with status `not_implemented`, what is
+planned, and which tools answer similar questions today.
 
 **Replays are local only.** A replay exists on the computer of a player who
 was in the match and downloaded it in the game, and nowhere else. This server
@@ -789,25 +806,40 @@ What else to know:
 
 - Nothing inside a replay is read yet. The format is not documented, and no
   reader for it exists here.
-- The game only runs on Windows, where it keeps replays in
-  `%LOCALAPPDATA%\VALORANT\Saved\Demos`. On any other system, choose a folder
-  that holds the files as the Replay folder in the extension's settings in
-  Claude Desktop, or set `TRN_REPLAY_DIR`.
-- Files ending in `.vrf` or `.dem` count as replays, since guides name both.
-- Network paths such as `\\server\share` are refused without being looked
-  at, because looking would send your login to that computer. That goes for a
-  replay folder on another computer, and for links that lead to one.
-- A long list of replays is cut to the newest that fit in one answer, and the
-  answer says so.
+- Only files in the replay folder are used. That is the folder chosen as
+  Replay folder in the extension's settings in Claude Desktop, or
+  `TRN_REPLAY_DIR`, or else the game's own folder,
+  `%LOCALAPPDATA%\VALORANT\Saved\Demos`, which only exists on Windows, the one
+  system the game runs on.
+- A replay is named by its file name or its path. A name or a relative path
+  counts from the replay folder. Spaces, quotes (also curly ones and
+  backticks) and invisible marks around a pasted path are ignored. Files
+  ending in `.vrf` or `.dem` count as replays, since guides name both.
+- A path that is not in the replay folder as it is written is refused before
+  anything is looked at. One that gets out of the folder through a link is
+  refused too. A link to another file in the folder works, and so does a
+  path written in other capitals on a disk that ignores them.
+- Network paths are refused without being looked at, because looking would
+  send your login to that computer: `\\server\share`, `\\?\UNC\...`, and on
+  Windows a drive letter mapped to a share. So are device paths such as
+  `\\.\C:\..\UNC\...`, which Windows turns into a network path. That goes
+  for a replay folder on another computer, and for links that lead to one. On
+  Windows a path is checked the way Windows reads it, with `..` and trailing
+  dots taken out first.
+- Links that go round in a circle, or on through more than eight others, are
+  not followed, and a path longer than 4096 characters is refused.
+- `list_local_replays` lists the newest 50 (`limit` goes up to 500, cut to what
+  fits in one answer), and says how many there are and what was left out.
 
-What is planned, in `scraper/replay.py`:
+Where a reader plugs in, in `scraper/replay.py`:
 
-| Part | What it will do |
+| Part | What it does |
 | --- | --- |
-| `ReplayParser` | Turn a replay file into the match as a list of events |
-| `round_state` | Who was alive and where at any moment, and how a round was won or lost |
-| `line_of_sight` | Who could see whom, and which angles a player held or died from |
-| `utility` | How many flashes blinded an enemy, how many stuns led to a kill, how long smokes covered what they should |
+| `ReplayParser` | Turns a replay file into the match as a list of events. Setting `parser` to one is all `analyze_replay` needs to start reading |
+| `ReplayAnalyzer` | Answers one kind of question from a replay that has been read. `summary` exists already: the map, the players, the rounds and the events by kind |
+| `round_state` (planned) | Who was alive and where at any moment, and how a round was won or lost |
+| `line_of_sight` (planned) | Who could see whom, and which angles a player held or died from |
+| `utility` (planned) | How many flashes blinded an enemy, how many stuns led to a kill, how long smokes covered what they should |
 
 Until then, `get_match_rounds` and `get_round_stats` give the round-by-round
 data that tracker.gg keeps for a match.
@@ -840,7 +872,7 @@ data that tracker.gg keeps for a match.
 - Premier schedules and Premier leaderboards did not answer without more
   parameters than could be found, so only teams are covered.
 - Personal details tracker.gg shows next to stats (country, linked social
-  accounts, site membership) are left out on purpose.
+  accounts, site membership) are left out.
 - A stored match takes about 80 KB in the cache with its rounds.
 - MVPs, trade kills, thrifty rounds, the tracker score and damage taken per
   weapon exist per act only, so all-act results leave them out.
@@ -848,7 +880,8 @@ data that tracker.gg keeps for a match.
   `weapon_kills` on scoreboards and in the weapon table.
 - Buy-type rows are tracker.gg's own and count a kill on a teammate as a
   kill, unlike every other number here. They also carry no headshot rate.
-- "Current" means the act tracker.gg shows by default for that player.
+- "Current" means the act tracker.gg shows by default for that player. In
+  `compare_players` it is the act being played now, the same for everyone.
 - Private-profile handling could not be exercised against a real private
   profile, since none turned up during testing.
 - Console playlists are passed through but untested.
@@ -867,14 +900,14 @@ Last verified against tracker.gg on 19 November 2026.
 
 ```
 server.py              MCP server and tools
-analysis.py            Teammate aggregation
+analysis.py            Teammate, round and comparison numbers
 models.py              Pydantic models for scraped data
 config.py              Settings (environment / .env)
 manifest.json          Claude Desktop bundle description
 scraper/
   trn.py               Browser session, FlareSolverr client, pacing, retries
   locks.py             File locks shared between copies of the server
-  replay.py            Local replay files: finding them, and the plan for reading them
+  replay.py            Replay files: finding and checking them, and where a reader plugs in
   parsers.py           Tracker.gg JSON (or HTML-wrapped JSON) to models
   utils.py             Riot ID parsing, playlist names, URL building
   exceptions.py        Error types
@@ -901,7 +934,7 @@ This is an unofficial personal tool. It is not affiliated with, endorsed by or
 supported by Tracker Network or Riot Games. Tracker.gg's terms of service and
 `robots.txt` do not allow automated collection of profile and match pages in
 general. This project relies on a personal-use permission from Tracker
-Network's owner and is deliberately kept to low volumes. Do not raise the rate
+Network's owner and is kept to low volumes. Do not raise the rate
 limits, do not run it for other people, and stop using it if that permission
 is withdrawn.
 

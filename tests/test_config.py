@@ -43,3 +43,16 @@ def test_paths_that_are_not_set_stay_unset(home):
 def test_a_home_folder_that_does_not_exist_is_a_settings_error(home):
     with pytest.raises(ValidationError, match="home directory"):
         Settings(_env_file=None, replay_dir="~nosuchuser/replays")
+
+
+def test_the_version_is_the_same_everywhere():
+    import json
+    import tomllib
+
+    import server
+    from config import BASE_DIR
+
+    project = tomllib.loads((BASE_DIR / "pyproject.toml").read_text())["project"]["version"]
+    manifest = json.loads((BASE_DIR / "manifest.json").read_text())["version"]
+
+    assert manifest == project == server.mcp.version

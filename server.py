@@ -13,10 +13,12 @@ import json
 import logging
 import re
 import time
+import tomllib
 import weakref
 from collections.abc import AsyncIterator, Awaitable, Callable, Iterable, Iterator
 from contextlib import asynccontextmanager, contextmanager
 from datetime import UTC, datetime
+from pathlib import Path
 from typing import Annotated, Any, Literal, NamedTuple, TypeVar
 
 from mcp.server import MCPServer
@@ -27,11 +29,12 @@ from pydantic import Field
 
 import analysis
 from cache import SQLiteCache
-from config import get_settings
+from config import BASE_DIR, get_settings
 from models import (
     Aggregate,
     GameAct,
     GameData,
+    MapStats,
     MatchDetails,
     MatchEntry,
     MatchPage,
@@ -42,6 +45,9 @@ from models import (
     StatsBundle,
 )
 from scraper import (
+    NoDataError,
+    PlayerNotFoundError,
+    PrivateProfileError,
     RiotId,
     TrackerError,
     TrackerScraper,
@@ -93,6 +99,7 @@ HISTORY_STATS = {
     "econ_rating": "econRating",
 }
 ALL_ACTS = {"all", "all acts", "career", "lifetime", "overall"}
+CURRENT_ACT = {"current", "default", "latest"}
 SECTION_TTLS = {
     "season_stats": settings.cache_ttl_overview,
     "agents": settings.cache_ttl_agents,
@@ -138,8 +145,8 @@ TOP_ENTRY_KEYS = ("name", "matches", "win_rate")
 # How many agents or maps a detailed call returns when none are named, and how
 # many matches: a full stat sheet is long, and a table of them swamps the reader.
 DETAILED_ROWS = 5
-# Below this many matches a comparison says that a player's numbers are thin.
-FEW_MATCHES = 5
+# Players with fewer matches are left out of a comparison unless min_games says otherwise.
+MIN_GAMES = 5
 DETAILED_MATCHES = 8
 PREMIER_MATCHES = 20
 # Rows are left off the end of a list once an answer passes this many characters
@@ -181,8 +188,18 @@ async def lifespan(_: MCPServer) -> AsyncIterator[None]:
         await cache.close()
 
 
+def project_version() -> str:
+    """The version in pyproject.toml, which the bundle carries along."""
+    try:
+        with (BASE_DIR / "pyproject.toml").open("rb") as file:
+            return str(tomllib.load(file)["project"]["version"])
+    except (OSError, KeyError, tomllib.TOMLDecodeError):
+        return ""
+
+
 mcp = MCPServer(
     "valorant-trn-stats",
+    version=project_version(),
     instructions=(
         "Personal-only Valorant statistics MCP powered by Tracker.gg scraping. Use the tools "
         "to fetch structured data, then reason over it for advanced questions (teammate "
@@ -212,20 +229,22 @@ mcp = MCPServer(
         "back months, and get_stat_history follows one stat day by day for about a month. "
         "avg_placement is the average position among the "
         "ten players of a match by tracker.gg's performance score, 1 being best. "
-        "compare_players ranks players by a weighted score and shows how each stat counted."
+        'For "who is better" questions use compare_players: it ranks players on the same '
+        "act, and on one map if asked, by a weighted score and shows how each stat counted. "
+        "Tell the user which weights were used and pass on its notes."
         "\n\n"
-        'Every answer is {"data": ...}, and answers built on tracker.gg data also carry '
-        '"meta". meta.source is "live" when something was scraped for this answer and '
-        '"cache" when all of it came from the cache, '
-        "meta.cached_at and meta.age_seconds say when the data was scraped, and "
+        'Every answer is {"data": ..., "meta": ...}. meta.source is "live" when something '
+        'was scraped from tracker.gg for this answer, "cache" when all of it came from the '
+        'cache, and "local" for replay files on this computer, which are read anew every '
+        "time. meta.cached_at and meta.age_seconds say when the data was scraped, and "
         "meta.ttl_remaining_seconds how long until it is due for a refresh. When "
         "meta.is_stale is true the scrape failed and older data was served instead: the "
         "answer then starts with a warning, and you must tell the user that the numbers may "
         "be outdated and how old they are."
         "\n\n"
-        "list_local_replays, analyze_replay and get_utility_effectiveness are placeholders "
-        "for replay files on this computer. Reading replays is not built yet, and replays "
-        "of other players cannot be fetched at all."
+        "list_local_replays lists the replay files in the replay folder on this computer. "
+        "analyze_replay and get_utility_effectiveness check such a file, but reading "
+        "replays is not built yet, and replays of other players cannot be fetched at all."
     ),
     log_level=settings.log_level,
     lifespan=lifespan,
@@ -236,8 +255,7 @@ def envelope(answer: dict[str, Any]) -> CallToolResult:
     """A tool's answer as it goes out: {"data": ..., "meta": ...} in compact JSON.
 
     Left to the SDK the text is indented, and about a third of it is whitespace.
-    meta says how fresh the data is. Answers that have nothing to do with
-    tracker.gg come without it.
+    meta says where the data came from and how fresh it is.
     """
     meta = answer.get("meta")
     data: dict[str, Any] = {"data": {k: v for k, v in answer.items() if k != "meta"}}
@@ -304,12 +322,33 @@ RiotIdsArg = Annotated[
 WeightsArg = Annotated[
     dict[str, float] | None,
     Field(
-        description='How much each stat counts, for example {"acs": 0.4, "kd": 0.3, "kast": 0.2, '
-        '"adr": 0.1}, which is also what is used when this is left out. Any numbers that are '
-        "not negative; they are scaled to add up to 1, and one too small next to the "
-        "others to count is refused. Stats that can be weighed: "
+        description='How much each stat counts, for example {"acs": 2, "kd": 1}. Without it the '
+        "weights are "
+        + json.dumps(analysis.DEFAULT_WEIGHTS)
+        + ". Any numbers that are not negative; they are scaled to add up to 1, and one too "
+        "small next to the others to count is refused. Stats that can be weighed: "
         + ", ".join(analysis.COMPARABLE)
-        + "."
+        + '. tracker_score is kept per act only, so not with map_name. Spellings such as "ACS", '
+        '"K/D" or "win rate" are understood.'
+    ),
+]
+CompareActArg = Annotated[
+    str | None,
+    Field(
+        description='The act every player is compared on: "current" (also when omitted) for the '
+        'act being played now, "all" for all acts combined, or an act such as "E26: A5".'
+    ),
+]
+CompareMapArg = Annotated[
+    str | None, Field(description='Compare on this map only, for example "Split".')
+]
+MinGamesArg = Annotated[
+    int,
+    Field(
+        ge=1,
+        le=10_000,
+        description="Players with fewer matches than this in that act, and on that map, are "
+        "not ranked.",
     ),
 ]
 DetailedArg = Annotated[
@@ -533,8 +572,15 @@ async def store_sections(
         await cache.set(section, dump_section(bundle, section), ttl, rid.key, key)
 
 
-async def load_profile(rid: RiotId, origin: Provenance, *, force: bool = False) -> PlayerProfile:
+async def load_profile(
+    rid: RiotId, origin: Provenance, *, force: bool = False, refused: str | None = None
+) -> PlayerProfile:
+    """A player's profile. refused, the reason tracker.gg turned down an earlier request of
+    the same call, means that only the cache is used."""
+
     async def fetch() -> dict[str, Any]:
+        if refused:
+            raise TransientError(refused)
         profile = await tracker.fetch_profile(rid)
         # The profile response already holds the default act's stats and agents.
         # Store them so the other tools do not have to scrape for the same thing.
@@ -561,10 +607,16 @@ async def load_section(
     origin: Provenance,
     *,
     force: bool = False,
+    refused: str | None = None,
 ) -> Any:
-    """One section of SECTION_TTLS for a playlist and act (None means all acts)."""
+    """One section of SECTION_TTLS for a playlist and act (None means all acts).
+
+    refused works as for load_profile().
+    """
 
     async def fetch() -> Any:
+        if refused:
+            raise TransientError(refused)
         bundle = await tracker.fetch_stats(rid, playlist, season_id)
         # One response feeds every section, so keep the others as well.
         others = [name for name in SECTION_TTLS if name != section]
@@ -622,7 +674,7 @@ def resolve_season(profile: PlayerProfile, season: str) -> str | None:
     wanted = (season or "current").strip().casefold()
     if wanted in ALL_ACTS:
         return None
-    if wanted in ("current", "default", "latest"):
+    if wanted in CURRENT_ACT:
         if profile.default_season:
             return profile.default_season
         return profile.seasons[0].id if profile.seasons else None
@@ -787,10 +839,13 @@ def named(rows: list[Any], name: str, kind: str) -> Any:
     return found
 
 
-def find_act(game: GameData, season: str) -> GameAct:
-    """An act from the reference list, by name, or the one being played for "current"."""
+def find_act(game: GameData, season: str, *, every: bool = False) -> GameAct:
+    """An act from the reference list, by name, or the one being played for "current".
+
+    every is for callers that also take "all", so that an unknown act is answered with it.
+    """
     wanted = (season or "current").strip().casefold()
-    if wanted in ("current", "default", "latest"):
+    if wanted in CURRENT_ACT:
         now = datetime.now(UTC).isoformat()
         started = [act for act in game.acts if act.starts and act.starts <= now]
         if started:
@@ -800,7 +855,8 @@ def find_act(game: GameData, season: str) -> GameAct:
         if wanted == act.id.casefold() or (number and number == act_number(act.name)):
             return act
     known = ", ".join(act.name for act in game.acts[:8])
-    raise ToolError(f"Unknown act '{season}'. Use 'current' or one of: {known} and older.")
+    also = "'current', 'all'" if every else "'current'"
+    raise ToolError(f"Unknown act '{season}'. Use {also} or one of: {known} and older.")
 
 
 async def match_filters(
@@ -818,7 +874,7 @@ async def match_filters(
         return (
             named(game.maps, map_name, "map") if map_name else None,
             named(game.agents, agent, "agent") if agent else None,
-            find_act(game, act_name) if act_name else None,
+            find_act(game, act_name, every=True) if act_name else None,
         )
 
     found_map, found_agent, act = await look_up(find, origin)
@@ -1610,105 +1666,290 @@ async def get_teammate_stats(
         return {"riot_id": str(rid), "playlist": mode, **labels, **summary, **origin.as_dict()}
 
 
+# What a scraper failure means for a player who is left out of a comparison. Anything
+# else tracker.gg turns down is "rejected".
+NOT_RANKED_REASONS = (
+    (PrivateProfileError, "private_profile"),
+    (PlayerNotFoundError, "not_found"),
+    (NoDataError, "no_games"),
+    (TransientError, "unavailable"),
+)
+# How a note puts each reason.
+NOT_RANKED_WORDS = {
+    "private_profile": "private profile",
+    "not_found": "not found on tracker.gg",
+    "unavailable": "could not be fetched right now",
+    "rejected": "tracker.gg turned the request down",
+    "no_games": "no matches",
+    "missing_stats": "none of the weighted stats",
+}
+# Stats that a map row never has. Tracker.gg keeps tracker_score per act only.
+PER_ACT_ONLY = tuple(stat for stat in analysis.COMPARABLE if stat not in MapStats.model_fields)
+
+
+def own_act_id(profile: PlayerProfile, act: GameAct | None) -> str | None:
+    """The ID a player's profile has for an act, or the act's own when the profile lists none."""
+    if act is None:
+        return None
+    number = act_number(act.name)
+    for season in profile.seasons:
+        labels = (season.name, season.short_name)
+        if season.id == act.id or (number and number in map(act_number, labels)):
+            return season.id
+    return act.id
+
+
+async def comparison_scope(
+    act: str | None, map_name: str | None, origin: Provenance
+) -> tuple[GameAct | None, str | None]:
+    """The act (None for all of them) and the map of a comparison, by their proper names."""
+    wanted = (act or "current").strip()
+    every_act = wanted.casefold() in ALL_ACTS
+    if every_act and not map_name:
+        return None, None
+
+    def find(game: GameData) -> tuple[GameAct | None, str | None]:
+        return (
+            None if every_act else find_act(game, wanted, every=True),
+            named(game.maps, map_name, "map").name if map_name else None,
+        )
+
+    return await look_up(find, origin)
+
+
+async def comparison_stats(
+    rid: RiotId,
+    profile: PlayerProfile,
+    mode: str,
+    act: GameAct | None,
+    map_name: str | None,
+    origin: Provenance,
+    force: bool,
+    refused: str | None,
+) -> dict[str, Any] | None:
+    """A player's numbers for a comparison: for the act, or for one map in it."""
+    season_id = own_act_id(profile, act)
+    if map_name:
+        rows = await load_section(
+            rid, "maps", mode, season_id, origin, force=force, refused=refused
+        )
+        return next((row for row in rows or [] if squash(row.get("map")) == squash(map_name)), None)
+    # A forced profile scrape has already refreshed the default act's stats.
+    is_default = is_profile_scope(profile, mode, season_id)
+    return await load_section(
+        rid,
+        "season_stats",
+        mode,
+        season_id,
+        origin,
+        force=force and not is_default,
+        refused=refused,
+    )
+
+
+def refusal(origin: Provenance) -> str | None:
+    """Why a piece of an answer could not be refreshed, if one could not."""
+    failed = origin.failure()
+    return failed[1] if failed else None
+
+
+def freshness(origin: Provenance) -> dict[str, Any]:
+    """Where one player's numbers came from, and how old they are."""
+    meta = origin.as_dict()["meta"]
+    return {key: meta[key] for key in ("source", "cached_at", "age_seconds", "is_stale")}
+
+
+def not_ranked_note(not_ranked: list[dict[str, Any]]) -> str:
+    """The players left out of a comparison and why, in one line."""
+    parts = []
+    for row in not_ranked:
+        if row["reason"] == "too_few_games":
+            why = f"only {row['matches']} {'match' if row['matches'] == 1 else 'matches'}"
+        else:
+            why = NOT_RANKED_WORDS.get(row["reason"], row["reason"])
+        parts.append(f"{row['riot_id']} ({why})")
+    return f"Not ranked: {', '.join(parts)}. not_ranked has the details."
+
+
+def cannot_compare(
+    not_ranked: list[dict[str, Any]], min_games: int, every_act: bool, on_map: str | None
+) -> str:
+    """Why fewer than two players could be ranked, and what might change that."""
+    reasons = " ".join(f"{row['riot_id']}: {row['detail']}" for row in not_ranked)
+    text = "Fewer than two of these players can be ranked, so there is nothing to compare. "
+    text += reasons
+    found = {row["reason"] for row in not_ranked}
+    if "too_few_games" in found:
+        text += f" A min_games below {min_games} lets in players with fewer matches."
+    if found & {"no_games", "too_few_games"}:
+        if not every_act and on_map:
+            text += ' Another act, act="all", or leaving out map_name may find more.'
+        elif not every_act:
+            text += ' Another act, or act="all", may find more.'
+        elif on_map:
+            text += " Leaving out map_name may find more."
+    return text
+
+
 @tool
 async def compare_players(
     riot_ids: RiotIdsArg,
     weights: WeightsArg = None,
     playlist: PlaylistArg = "competitive",
-    season: SeasonArg = "current",
+    act: CompareActArg = None,
+    map_name: CompareMapArg = None,
+    min_games: MinGamesArg = MIN_GAMES,
     force_refresh: RefreshArg = False,
 ) -> dict[str, Any]:
-    """Rank players against each other by a weighted score, and show the working.
+    """Answer "who is better?": rank players by a weighted score and show the working.
 
-    Uses each player's stats for the act, the same numbers get_player_overview
-    returns. For every weighted stat the best value among the players is worth
-    100 points and the others get their value as a percentage of it. A player's
-    score is the sum of weight times points.
+    Use it whenever players are to be compared or ranked against each other.
+    Everyone is compared on the same act, the one being played now unless act
+    names another, and with map_name on that map only. For each weighted stat
+    the best value among the players is worth 100 points and the others get
+    their value as a percentage of it. A score is the sum of weight times
+    points, so 100 means best at every weighted stat.
 
-    "ranking" lists the players best first. Each has a breakdown per stat
-    (value, points, weight, contribution) that adds up to the score, and
-    ahead_of_next: by how much they lead the next player, and how much of that
-    lead comes from each stat. "weights" are the weights as used, and
-    default_weights says whether they were the defaults.
+    Without weights it uses acs 0.3, kd 0.25, kast 0.2, adr 0.15 and win_rate
+    0.1. "weights_given" are the weights asked for, the defaults when none
+    were passed (default_weights is then true). "weights" are the weights as
+    applied: scaled to add up to 1, and scaled again when a stat is left out.
 
-    A stat that one of the players has no value for is left out for everyone
-    and named under left_out. Players without games in the chosen act are
-    listed under not_ranked. A player whose numbers could not be refreshed has
-    "stale": true in the ranking. A cold call costs one or two requests per
-    player.
+    "summary" says in a sentence or two who came first and why. Every entry
+    of "ranking" has rank (shared by equal scores), riot_id, score, matches,
+    a breakdown per stat (value, the player's own number from tracker.gg,
+    then points, weight and contribution; the contributions add up to the
+    score) and freshness (where the numbers came from and how old they are).
+    Every entry but the last also has ahead_of_next: the lead over the next
+    player, and how much of it each stat gave. Players left out are under
+    not_ranked with a reason: private_profile, not_found, unavailable
+    (tracker.gg could not be reached and nothing is cached), rejected,
+    no_games, too_few_games (fewer than min_games) or missing_stats (none of
+    the weighted stats). A stat that one of the players has no value for is
+    left out for everyone and named under left_out. "notes" warns about few
+    or very different numbers of matches, players not ranked, an act that
+    has ended and numbers that could not be refreshed: pass them on.
+
+    The score ranks these players against each other; it is not a rating of
+    skill. A cold call costs one or two requests per player.
     """
     with tool_errors():
         mode = normalize_playlist(playlist)
         rids = list({rid.key: rid for rid in map(RiotId.parse, riot_ids)}.values())
         if len(rids) < 2:
             raise ToolError("Give at least two different Riot IDs to compare.")
+        try:
+            # Before anything is fetched, so that a weight that cannot be used costs no requests.
+            shares = analysis.parse_weights(weights)
+        except ValueError as exc:
+            raise ToolError(str(exc)) from exc
+        per_act = [stat for stat in shares if stat in PER_ACT_ONLY]
+        if map_name and per_act:
+            raise ToolError(
+                f"Tracker.gg keeps {', '.join(per_act)} per act, not per map. Leave "
+                f"{'it' if len(per_act) == 1 else 'them'} out of the weights, or compare "
+                "without map_name."
+            )
         origin = Provenance()
+        chosen, on_map = await comparison_scope(act, map_name, origin)
+        where = f"in {chosen.name if chosen else 'all acts'}" + (f" on {on_map}" if on_map else "")
         players: list[tuple[str, dict[str, Any]]] = []
-        acts: dict[str, str] = {}
+        fresh: dict[str, dict[str, Any]] = {}
+        not_ranked: list[dict[str, Any]] = []
         outdated: list[str] = []
-        not_ranked: list[str] = []
+        # Once tracker.gg has failed to answer, everything else comes from the cache only.
+        refused = refusal(origin)
         for rid in rids:
             # Kept apart per player, so that the answer can say whose numbers are old.
             own = Provenance()
-            profile = await load_profile(rid, own, force=force_refresh)
-            name = shown_name(profile, rid)
+            name, stats, failure = str(rid), None, None
             try:
-                season_id = resolve_season(profile, season)
-            except ToolError as exc:
-                raise ToolError(f"{name}: {exc}") from exc
-            is_default = is_profile_scope(profile, mode, season_id)
-            stats = await load_section(
-                rid, "season_stats", mode, season_id, own, force=force_refresh and not is_default
-            )
+                profile = await load_profile(rid, own, force=force_refresh, refused=refused)
+                name = shown_name(profile, rid)
+                refused = refused or refusal(own)
+                stats = await comparison_stats(
+                    rid, profile, mode, chosen, on_map, own, force_refresh, refused
+                )
+            except TrackerError as exc:
+                failure = exc
             origin.include(own)
             if own.stale:
                 outdated.append(name)
-            if not stats or not stats.get("matches"):
-                not_ranked.append(name)
-                continue
-            players.append((name, stats))
-            acts[name] = season_label(profile, season_id)
+            if isinstance(failure, TransientError):
+                refused = refused or str(failure)
+            refused = refused or refusal(own)
+            matches = (stats or {}).get("matches") or 0
+            if failure is not None:
+                reason = next(
+                    (code for kind, code in NOT_RANKED_REASONS if isinstance(failure, kind)),
+                    "rejected",
+                )
+                not_ranked.append({"riot_id": name, "reason": reason, "detail": str(failure)})
+            elif not matches:
+                detail = f"No {mode} matches {where}."
+                not_ranked.append({"riot_id": name, "reason": "no_games", "detail": detail})
+            elif matches < min_games:
+                played = f"{matches} {mode} {'match' if matches == 1 else 'matches'}"
+                not_ranked.append(
+                    {
+                        "riot_id": name,
+                        "reason": "too_few_games",
+                        "matches": matches,
+                        "detail": f"Only {played} {where}, fewer than min_games ({min_games}).",
+                    }
+                )
+            elif not any(analysis.is_amount(stats.get(stat)) for stat in shares):
+                detail = f"Tracker.gg has none of {', '.join(shares)} for them {where}."
+                not_ranked.append({"riot_id": name, "reason": "missing_stats", "detail": detail})
+            else:
+                players.append((name, stats))
+                fresh[name] = freshness(own)
         if len(players) < 2:
-            raise ToolError(
-                f"Fewer than two of these players have {mode} games in that act, so there "
-                "is nothing to compare."
-            )
+            raise ToolError(cannot_compare(not_ranked, min_games, chosen is None, on_map))
         try:
             result = analysis.compare_players(players, weights)
         except ValueError as exc:
             raise ToolError(str(exc)) from exc
 
-        notes = []
-        same_act = len(set(acts.values())) == 1
         for row in result["ranking"]:
-            if not same_act:
-                row["season"] = acts[row["riot_id"]]
-            if row["riot_id"] in outdated:
-                row["stale"] = True
-        if not same_act:
+            row["freshness"] = fresh[row["riot_id"]]
+        notes = []
+        wanted = (act or "").strip().casefold()
+        now = datetime.now(UTC).isoformat()
+        if chosen and (not wanted or wanted in CURRENT_ACT) and chosen.ends and chosen.ends < now:
             notes.append(
-                'The numbers are from different acts, because "current" is the act '
-                "tracker.gg shows for each player."
+                f"{chosen.name} ended on {chosen.ends[:10]}, and tracker.gg lists no newer act "
+                "yet, so this is the last act that was played."
+            )
+        notes += analysis.sample_notes(result["ranking"])
+        if not_ranked:
+            notes.append(not_ranked_note(not_ranked))
+        if "left_out" in result:
+            notes.append(
+                "A stat that one of the players has no value for is left out for everyone "
+                "(see left_out), and the other weights are scaled up to add up to 1 again."
             )
         if outdated:
             notes.append(
                 f"A fresh copy could not be fetched for {', '.join(outdated)}, so what is "
                 "shown for them may be outdated."
             )
-        few = [
-            f"{row['riot_id']} ({row['matches']})"
-            for row in result["ranking"]
-            if row["matches"] < FEW_MATCHES
-        ]
-        if few:
-            notes.append(f"Played few matches, so their numbers say less: {', '.join(few)}.")
         return compact(
             {
                 "playlist": mode,
-                "season": next(iter(acts.values())) if same_act else None,
-                **result,
+                "act": chosen.name if chosen else "All Acts",
+                "map": on_map,
+                "min_games": min_games,
+                "summary": analysis.summarize(result),
+                "weights": result["weights"],
+                "default_weights": result["default_weights"],
+                "weights_given": result["weights_given"],
+                "ranking": result["ranking"],
                 "not_ranked": not_ranked or None,
-                "note": " ".join(notes) or None,
+                "left_out": result.get("left_out"),
+                "notes": notes or None,
+                "method": result["method"],
+                "best_values": result["best_values"],
                 **origin.as_dict(),
             }
         )
@@ -2074,59 +2315,85 @@ async def search_player(
 
 ReplayPathArg = Annotated[
     str,
-    Field(description="Path of a replay file on this computer, as list_local_replays gives it."),
+    Field(
+        description="A replay file in the replay folder: its name, or its path as "
+        "list_local_replays gives it."
+    ),
 ]
+# meta for answers read from files on this computer, which are read anew on every call.
+LOCAL_META = {
+    "provider": "this computer",
+    "source": "local",
+    "cached_at": None,
+    "age_seconds": 0,
+    "is_stale": False,
+    "stale_reason": None,
+    "ttl_remaining_seconds": None,
+}
+REPLAY_ROUNDS = (
+    "get_match_rounds tells a match round by round, kill by kill, from tracker.gg's data, "
+    "and get_round_stats sums up how rounds go over many matches."
+)
+
+
+def replay_folder() -> Path | None:
+    """The folder replays are read from: the one in the settings, or else the game's own."""
+    return settings.replay_dir or replays.default_folder()
 
 
 @tool(annotations=LOCAL)
-async def list_local_replays() -> dict[str, Any]:
-    """Replay files on this computer, newest first.
+async def list_local_replays(
+    limit: Annotated[
+        int, Field(ge=1, le=500, description="How many replay files to list, newest first.")
+    ] = 50,
+) -> dict[str, Any]:
+    """Replay files in the replay folder on this computer, newest first.
 
-    Looks in the folder set as TRN_REPLAY_DIR, or else in the game's own replay
-    folder, which only exists on Windows. Each file comes with its name, path,
-    size and the time it was last changed.
+    The replay folder is the one chosen as Replay folder in the extension's
+    settings (TRN_REPLAY_DIR), or else the game's own, which only exists on
+    Windows. Each file comes with its name ("file"), path, size and the time
+    it was last changed. analyze_replay takes either the name or the path.
+    Only files that really are in that folder are listed: links that lead out
+    of it or to another computer are left out, and "notes" says so.
 
     Replays are local only. A replay exists on the computer of a player who
-    was in the match and downloaded it in the game, and other players' replays
-    cannot be fetched from anywhere. Reading what is inside a replay is not
-    built yet, so analysis_available is false.
+    was in the match and downloaded it in the game, and other players'
+    replays cannot be fetched from anywhere. Nothing inside a replay can be
+    read yet, so analysis_available is false.
     """
     with tool_errors():
-        folder = settings.replay_dir or replays.default_folder()
-        files = replays.find_replays(folder)
-        note = None
-        if folder is None:
-            note = (
-                "No replay folder is known on this computer. The game only runs on Windows, "
-                "where it keeps replays in %LOCALAPPDATA%\\VALORANT\\Saved\\Demos. To use "
-                "replay files here, choose their folder as the Replay folder in this "
-                "extension's settings in Claude Desktop, or set TRN_REPLAY_DIR to it."
-            )
-        elif replays.leads_elsewhere(folder):
-            note = (
-                f"The replay folder {folder} is on another computer, so it is not read. "
-                f"{replays.LOCAL_ONLY}"
-            )
-        elif not folder.exists():
-            note = f"The replay folder {folder} does not exist."
-        elif not folder.is_dir():
-            note = f"{folder} is not a folder, so it holds no replays."
-        elif not files:
-            note = (
+        folder = replay_folder()
+        problem = replays.folder_problem(folder)
+        files, left_out = replays.scan(folder) if folder and not problem else ([], 0)
+        notes = [problem] if problem else []
+        if not (problem or files or left_out):
+            notes.append(
                 f"There are no replay files in {folder}. A replay appears there once it has "
                 "been downloaded in the game."
             )
-        rows = fit([file.describe() for file in files])
+        if left_out:
+            entries = "entry" if left_out == 1 else "entries"
+            notes.append(
+                f"Left out {left_out} {entries} ending in .vrf or .dem: folders, special files, "
+                "broken links, links that go round in a circle, and links that lead out of the "
+                "replay folder or to another computer are not used."
+            )
+        rows = fit([file.describe() for file in files[:limit]])
         if len(rows) < len(files):
-            note = f"Only the newest {len(rows)} of the {len(files)} replay files are listed."
+            more = " A higher limit lists more." if len(rows) == limit else ""
+            notes.append(
+                f"Only the newest {len(rows)} of the {len(files)} replay files are listed.{more}"
+            )
+        readable = replays.can_read()
         return compact(
             {
                 "folder": str(folder) if folder else None,
                 "count": len(files),
                 "replays": rows,
-                "analysis_available": False,
-                "note": note,
-                "limitations": [replays.LOCAL_ONLY, replays.UNDOCUMENTED],
+                "analysis_available": readable,
+                "notes": notes or None,
+                "limitations": [replays.LOCAL_ONLY] + ([] if readable else [replays.UNDOCUMENTED]),
+                "meta": LOCAL_META,
             }
         )
 
@@ -2139,46 +2406,46 @@ async def analyze_replay(
         Field(description="What you want to know about the match, in plain words."),
     ] = None,
 ) -> dict[str, Any]:
-    """Not built yet: answer questions about one match from its replay file.
+    """Answer questions about one match from its replay file. Not built yet.
 
-    Checks that the file exists and returns status "not_implemented" with what
-    is planned (round state, line of sight, utility) and which tools answer
-    similar questions today. No part of the replay is read.
+    Checks the file, and reads it once a reader for the replay format is
+    plugged in. Until then the answer has status "not_implemented", the
+    analyses that are planned (round state, line of sight, utility) and the
+    tools that answer similar questions today. No part of the replay is read.
 
-    Replays are local only: the file has to be on this computer already, and
-    other players' replays cannot be fetched.
+    The file has to be in the replay folder: give its name or its path from
+    list_local_replays. Replays are local only, and other players' replays
+    cannot be fetched.
     """
     with tool_errors():
-        answer = replays.not_built(
-            "Replay analysis",
-            replays.open_replay(path),
-            replays.PLANNED,
-            "get_match_rounds tells a match round by round, kill by kill, from tracker.gg's "
-            "data, and get_round_stats sums up how rounds go over many matches.",
-        )
-        return {**answer, "questions": questions or []}
+        found = replays.open_replay(path, replay_folder())
+        answer = replays.analyze(found, replays.PLANNED, "Replay analysis", REPLAY_ROUNDS)
+        return {**answer, "questions": questions or [], "meta": LOCAL_META}
 
 
 @tool(annotations=LOCAL)
 async def get_utility_effectiveness(path: ReplayPathArg) -> dict[str, Any]:
-    """Not built yet: what a player's abilities achieved in one match.
+    """What a player's abilities achieved in one match, from its replay file. Not built yet.
 
     Meant to answer questions such as "how many of my flashes blinded an
-    enemy?" and "how many stuns led to a kill?" from a replay file. For now it
-    checks that the file exists and returns status "not_implemented" with what
-    is planned. No part of the replay is read.
+    enemy?" and "how many stuns led to a kill?". For now it checks the file
+    and answers with status "not_implemented" and what is planned. No part of
+    the replay is read.
 
-    Replays are local only: the file has to be on this computer already, and
-    other players' replays cannot be fetched.
+    The file has to be in the replay folder: give its name or its path from
+    list_local_replays. Replays are local only, and other players' replays
+    cannot be fetched.
     """
     with tool_errors():
-        return replays.not_built(
-            "Utility analysis",
-            replays.open_replay(path),
+        found = replays.open_replay(path, replay_folder())
+        answer = replays.analyze(
+            found,
             (replays.UTILITY,),
+            "Utility analysis",
             "ability_casts in get_match_details and get_player_agents counts how often each "
             "ability was used. Tracker.gg does not know what an ability hit.",
         )
+        return {**answer, "meta": LOCAL_META}
 
 
 def main() -> None:

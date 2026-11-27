@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import math
+import re
 from collections import Counter
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
@@ -575,19 +576,64 @@ COMPARABLE = (
     "econ_rating",
     "tracker_score",
 )
-DEFAULT_WEIGHTS = {"acs": 0.4, "kd": 0.3, "kast": 0.2, "adr": 0.1}
+DEFAULT_WEIGHTS = {"acs": 0.3, "kd": 0.25, "kast": 0.2, "adr": 0.15, "win_rate": 0.1}
+# Other ways of writing a stat, as stat_name() leaves them once a "%", "ratio" or
+# "rate" at the end is gone.
+_STAT_ALIASES = {
+    "k_d": "kd",
+    "kdr": "kd",
+    "k_d_a": "kda",
+    "win": "win_rate",
+    "winrate": "win_rate",
+    "wr": "win_rate",
+    "hs": "hs_pct",
+    "headshot": "hs_pct",
+    "headshots": "hs_pct",
+    "round_win": "round_win_rate",
+    "round_winrate": "round_win_rate",
+    "entry_success": "entry_success_rate",
+    "econ": "econ_rating",
+}
+# Averages over fewer matches than this still move a lot from one match to the next.
+SMALL_SAMPLE = 20
+# A sample this many times the size of another is very different, as long as the
+# smaller one is under SETTLED_SAMPLE matches. Past that both are steady enough.
+SAMPLE_GAP = 3
+SETTLED_SAMPLE = 50
+# Players fewer points apart than this are too close to call.
+CLOSE_CALL = 2.0
 _COMPARE_METHOD = (
     "For each stat the best value among the compared players is worth 100 points, and the "
     "others get their own value as a percentage of it. A contribution is the stat's weight "
-    "times those points, and a player's score is the sum of their contributions. Everything "
-    "is worked out from the rounded numbers shown, so a lead of a few hundredths means nothing."
+    "times those points, and a player's score is the sum of their contributions, so 100 is "
+    "the best at every weighted stat. Everything is worked out from the rounded numbers "
+    "shown. The points rank these players against each other and say nothing about how good "
+    "they are in general."
 )
 
 
-def _weights(given: Mapping[str, float] | None) -> dict[str, float]:
-    """The weights asked for, as shares of 1. Raises ValueError for ones that make no sense."""
-    wanted = dict(DEFAULT_WEIGHTS if given is None else given)
-    unknown = sorted(set(wanted) - set(COMPARABLE))
+def stat_name(name: str) -> str:
+    """A stat as the tools name it, from a spelling such as "ACS", "K/D ratio" or "Win %"."""
+    key = re.sub(r"[^a-z0-9]+", "_", name.casefold()).strip("_")
+    if key in COMPARABLE:
+        return key
+    short = re.sub(r"_(?:pct|percent|percentage|ratio|rate)$", "", key)
+    found = _STAT_ALIASES.get(key) or _STAT_ALIASES.get(short)
+    return found or (short if short in COMPARABLE else key)
+
+
+def requested_weights(given: Mapping[str, Any] | None) -> dict[str, Any]:
+    """The weights asked for by stat name. Raises ValueError for ones that make no sense."""
+    if given is None:
+        return dict(DEFAULT_WEIGHTS)
+    wanted: dict[str, Any] = {}
+    spelled: dict[str, str] = {}
+    for name, weight in given.items():
+        stat = stat_name(str(name))
+        if stat in wanted:
+            raise ValueError(f"{stat} is given two weights, as {spelled[stat]} and {name}.")
+        wanted[stat], spelled[stat] = weight, str(name)
+    unknown = sorted(spelled[stat] for stat in wanted if stat not in COMPARABLE)
     if unknown:
         raise ValueError(
             f"Cannot weigh {', '.join(unknown)}. The stats a comparison can use are: "
@@ -600,6 +646,19 @@ def _weights(given: Mapping[str, float] | None) -> dict[str, float]:
             raise ValueError(f"The weight of {stat} has to be a finite number.")
         if weight < 0:
             raise ValueError(f"The weight of {stat} must not be negative.")
+    return wanted
+
+
+def parse_weights(given: Mapping[str, Any] | None) -> dict[str, float]:
+    """The weights asked for, as shares of 1. Raises ValueError for ones that make no sense.
+
+    Leaving a stat out later only makes the other shares larger, so weights
+    that pass here are not refused in compare_players().
+    """
+    return _shown(_shares(requested_weights(given)))
+
+
+def _shares(wanted: Mapping[str, float]) -> dict[str, float]:
     try:
         total = sum(wanted.values())
     except OverflowError:
@@ -641,7 +700,7 @@ def _by_hand(number: Decimal) -> float:
 
 def compare_players(
     players: Sequence[tuple[str, Mapping[str, Any]]],
-    weights: Mapping[str, float] | None = None,
+    weights: Mapping[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Rank players by a weighted score and show how every stat counted.
 
@@ -651,20 +710,24 @@ def compare_players(
 
     The numbers shown are the numbers used: weight times points, both as
     shown, gives the contribution, and the contributions add up to the score.
+    Players with the same score share a rank.
     """
     if len(players) < 2:
         raise ValueError("A comparison needs at least two players.")
-    wanted = _weights(weights)
+    asked = requested_weights(weights)
+    wanted = _shares(asked)
     left_out = {
-        stat: [name for name, stats in players if not _is_amount(stats.get(stat))]
-        for stat in wanted
+        stat: [name for name, stats in players if not is_amount(stats.get(stat))] for stat in wanted
     }
     left_out = {stat: names for stat, names in left_out.items() if names}
     usable = {stat: share for stat, share in wanted.items() if stat not in left_out}
     if not usable:
+        missing = "; ".join(
+            f"{stat}: no value for {', '.join(names)}" for stat, names in left_out.items()
+        )
         raise ValueError(
             "None of the weighted stats has a value for every player, so there is nothing "
-            "to compare them on."
+            f"to compare them on ({missing})."
         )
     shares = _shown(usable)
     best = {stat: max(stats[stat] for _, stats in players) for stat in shares}
@@ -695,8 +758,11 @@ def compare_players(
         )
     # The sort is stable, so players with the same score keep the order they came in.
     rows.sort(key=lambda row: row["score"], reverse=True)
-    rows = [{"rank": rank, **row} for rank, row in enumerate(rows, 1)]
-    for row, behind in pairwise(rows):
+    ranked: list[dict[str, Any]] = []
+    for place, row in enumerate(rows, 1):
+        tied = ranked and ranked[-1]["score"] == row["score"]
+        ranked.append({"rank": ranked[-1]["rank"] if tied else place, **row})
+    for row, behind in pairwise(ranked):
         gaps = {
             stat: round(part["contribution"] - behind["breakdown"][stat]["contribution"], 2)
             for stat, part in row["breakdown"].items()
@@ -707,8 +773,9 @@ def compare_players(
             "method": _COMPARE_METHOD,
             "weights": shares,
             "default_weights": weights is None,
+            "weights_given": asked,
             "best_values": best,
-            "ranking": rows,
+            "ranking": ranked,
             "left_out": {
                 stat: f"no value for {', '.join(names)}" for stat, names in left_out.items()
             }
@@ -717,11 +784,80 @@ def compare_players(
     )
 
 
+def summarize(result: Mapping[str, Any]) -> str:
+    """Who came first in a comparison and what put them there, in a sentence or two."""
+    ranking = result["ranking"]
+    level = [row["riot_id"] for row in ranking if row["score"] == ranking[0]["score"]]
+    if len(level) > 1:
+        text = f"{_listed(level)} are level on {ranking[0]['score']} of 100 points."
+    else:
+        first, second = ranking[0], ranking[1]
+        lead = first["ahead_of_next"]
+        if lead["by"] < CLOSE_CALL:
+            text = (
+                f"{first['riot_id']} and {second['riot_id']} are {lead['by']} points apart "
+                f"({first['score']} and {second['score']} of 100), too close to call."
+            )
+        else:
+            text = (
+                f"{first['riot_id']} comes first with {first['score']} of 100 points, "
+                f"{lead['by']} ahead of {second['riot_id']} ({second['score']})."
+            )
+            gains = sorted(
+                ((gap, stat) for stat, gap in lead["from"].items() if gap > 0), reverse=True
+            )
+            text += " Biggest gains: " + ", ".join(
+                f"{stat} +{gap} points" for gap, stat in gains[:3]
+            )
+            behind = sorted((gap, stat) for stat, gap in lead["from"].items() if gap < 0)
+            if behind:
+                better = ", ".join(f"{stat} (by {-gap} points)" for gap, stat in behind[:2])
+                text += f". {second['riot_id']} does better on {better}"
+            text += "."
+    rest = []
+    # The players the first sentence has not named, each against the one above them.
+    for above, row in pairwise(ranking[max(len(level), 2) - 1 :]):
+        gap = above["ahead_of_next"]["by"]
+        close = "level with" if not gap else "too close to call with" if gap < CLOSE_CALL else ""
+        rest.append(
+            f"{row['riot_id']} ({row['score']}"
+            + (f", {close} {above['riot_id']})" if close else ")")
+        )
+    if rest:
+        text += f" Then {'; '.join(rest)}."
+    return text
+
+
+def _listed(names: Sequence[str]) -> str:
+    return names[0] if len(names) == 1 else f"{', '.join(names[:-1])} and {names[-1]}"
+
+
+def sample_notes(ranking: Sequence[Mapping[str, Any]]) -> list[str]:
+    """What to keep in mind about how many matches each player's numbers rest on."""
+    counts = {row["riot_id"]: row["matches"] for row in ranking if is_amount(row.get("matches"))}
+    notes = []
+    few = [f"{name} ({count})" for name, count in counts.items() if count < SMALL_SAMPLE]
+    if few:
+        notes.append(
+            f"Few matches behind these numbers: {', '.join(few)}. Averages over fewer than "
+            f"{SMALL_SAMPLE} matches can still change a lot."
+        )
+    if len(counts) > 1:
+        most = max(counts, key=lambda name: counts[name])
+        least = min(counts, key=lambda name: counts[name])
+        if counts[least] < SETTLED_SAMPLE and counts[most] >= SAMPLE_GAP * counts[least]:
+            notes.append(
+                f"The samples are very different: {most} played {counts[most]} matches and "
+                f"{least} {counts[least]}, so the numbers of {least} are less certain."
+            )
+    return notes
+
+
 def _is_number(value: Any) -> bool:
     return isinstance(value, (int, float)) and not isinstance(value, bool)
 
 
-def _is_amount(value: Any) -> bool:
+def is_amount(value: Any) -> bool:
     """A stat value that can be compared: a number that is neither negative nor infinite."""
     return _is_number(value) and _finite(value) and value >= 0
 
