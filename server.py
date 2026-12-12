@@ -54,7 +54,11 @@ from scraper import (
     TransientError,
     extract_match_id,
     normalize_playlist,
+    replay_analyses,
+    sightlines,
+    vrfkit,
 )
+from scraper import maps as game_maps
 from scraper import replay as replays
 from scraper.utils import act_number, match_page_url, profile_page_url, same_player
 
@@ -242,9 +246,18 @@ mcp = MCPServer(
         "answer then starts with a warning, and you must tell the user that the numbers may "
         "be outdated and how old they are."
         "\n\n"
-        "list_local_replays lists the replay files in the replay folder on this computer. "
-        "analyze_replay and get_utility_effectiveness check such a file, but reading "
-        "replays is not built yet, and replays of other players cannot be fetched at all."
+        "list_local_replays lists the replay files (.vrf) in the replay folder on this "
+        "computer, with each one's map, match_id and date. analyze_replay reads one: the "
+        "match, and round by round its kills, spike plants, defuses, explosions and "
+        "ultimates, how many were alive on each side after every kill, and clutches. With "
+        "vrfkit set up it also reads where everyone stood and looked twenty times a second: "
+        "sight lines at every kill, who saw whom first, crosshair placement and how each "
+        "player moved; get_replay_sight_lines lists each kill's sight lines. A replay does "
+        "not name its players: call get_match_details with its match_id first, which saves "
+        "the scoreboard, and the replay tools then name everyone. get_sight_lines says who "
+        "could see whom at each kill of any match, from where tracker.gg says everyone stood "
+        "and looked, and get_map_info gives a map's size in meters and its callouts. What "
+        "abilities did cannot be read yet, and replays of other players cannot be fetched."
     ),
     log_level=settings.log_level,
     lifespan=lifespan,
@@ -887,16 +900,18 @@ async def match_filters(
     return filters, labels
 
 
-async def load_match(match_id: str, *, refused: str | None = None) -> Loaded:
+async def load_match(match_id: str, *, refused: str | None = None, force: bool = False) -> Loaded:
     """One scoreboard. refused, the reason tracker.gg turned an earlier one down, means
-    that only the cache is used."""
+    that only the cache is used. force fetches it again even when it is saved."""
 
     async def fetch() -> dict[str, Any]:
         if refused:
             raise TransientError(refused)
         return (await tracker.fetch_match(match_id)).dump()
 
-    return await load("match", "", {"id": match_id}, settings.cache_ttl_match_details, fetch)
+    return await load(
+        "match", "", {"id": match_id}, settings.cache_ttl_match_details, fetch, force=force
+    )
 
 
 async def load_scoreboards(
@@ -1029,6 +1044,13 @@ def round_view(
                 "spent": sum(row.spent or 0 for row in rows),
             }
         )
+    # Game positions and view angles are for get_sight_lines, and too long to show here.
+    for kill in kills:
+        kill.pop("victim_pos", None)
+        kill.pop("spots", None)
+    for event in ("plant", "defuse"):
+        data.get(event, {}).pop("pos", None)
+        data.get(event, {}).pop("spots", None)
     if not detailed:
         kills = [{key: kill[key] for key in KILL_KEYS if key in kill} for kill in kills]
         for event in ("plant", "defuse"):
@@ -1522,6 +1544,125 @@ async def get_match_rounds(
                 **origin.as_dict(),
             }
         )
+
+
+@tool
+async def get_sight_lines(
+    match_id_or_url: Annotated[
+        str, Field(description="A match ID (UUID) or a tracker.gg match URL.")
+    ],
+    riot_id: Annotated[
+        str | None, Field(description="Only list the kills this player made or died to.")
+    ] = None,
+    rounds: Annotated[
+        list[int] | None, Field(description="Only list the kills of these rounds.")
+    ] = None,
+    force_refresh: RefreshArg = False,
+) -> dict[str, Any]:
+    """Who could see whom at each kill of a match, from where everyone stood and looked.
+
+    For every kill: killer, victim, distance_m, killer_place and victim_place
+    (the map's callouts, such as "A Main"), wall_between (true when a wall
+    stood between them, as for a kill through a wall or by an ability),
+    victim_faced_killer and victim_off_center (degrees between where the
+    victim looked and the killer), teammates_watching_killer (the victim's
+    teammates who had a clear line to the killer and the killer in view) and
+    teammates_with_line_on_killer (a clear line, but looking elsewhere).
+    "players" totals that per player: kills_on_facing and
+    kills_on_facing_away, deaths_facing_killer and deaths_facing_away,
+    deaths_with_teammate_watching, kills_through_walls,
+    average_kill_distance_m, and where they killed from and died most.
+
+    Positions are tracker.gg's, at the moment of each kill only. Sight is
+    judged flat on the minimap's floor: heights are not known, and boxes,
+    smokes and doors do not block a line. riot_id and rounds only narrow the
+    kills listed: "players" always totals every kill of the match. A team
+    kill is marked team_kill and left out of the totals. When a map's drawing does not line
+    up with the positions, walls_judged is false and only distances, places
+    and facing are given. A scoreboard saved before positions were kept has
+    none: force_refresh=true fetches it again.
+    """
+    with tool_errors():
+        match_id = extract_match_id(match_id_or_url)
+        focus = str(RiotId.parse(riot_id)) if riot_id else None
+        origin = Provenance()
+        loaded = await load_match(match_id, force=force_refresh)
+        origin.add(loaded)
+        board = MatchDetails.model_validate(loaded.value)
+        if not board.round_log:
+            raise ToolError("Tracker.gg has no round-by-round data for this match.")
+        if focus:
+            focus = next((p.riot_id for p in board.players if same_player(p.riot_id, focus)), None)
+            if focus is None:
+                raise ToolError(f"{riot_id} did not play in this match.")
+        try:
+            found = sightlines.match_sight_lines(board, rounds=rounds, focus=focus)
+        except sightlines.NoSightLines as exc:
+            raise ToolError(why_no_sight_lines(exc, loaded)) from exc
+        kills = found.pop("kills")
+        shown = fit(kills, ANSWER_BUDGET - len(json.dumps(found, separators=(",", ":"))))
+        note = None
+        played = [entry.round for entry in board.round_log]
+        if rounds and not set(rounds) & set(played):
+            note = f"No such round. This match has rounds {played[0]} to {played[-1]}."
+        elif len(shown) < len(kills):
+            note = (
+                f"Only the first {len(shown)} of {len(kills)} kills fit in this answer. Ask "
+                "for some rounds, or one player's kills, to see the rest."
+            )
+        return compact(
+            {
+                "match_id": board.match_id,
+                "url": match_page_url(match_id),
+                **found,
+                "kills": shown,
+                "note": note,
+                **origin.as_dict(),
+            }
+        )
+
+
+def why_no_sight_lines(problem: Exception, loaded: Loaded) -> str:
+    """Why a scoreboard gave no sight lines, saying so when a fresh copy could not be had."""
+    if not str(problem).startswith("The saved scoreboard of this match has no positions"):
+        return str(problem)
+    if loaded.stale:
+        return (
+            "The saved scoreboard of this match has no positions, and a fresh copy could not "
+            f"be fetched: {loaded.warning}"
+        )
+    if not loaded.cached:
+        return "Tracker.gg has no positions for this match, so sight lines cannot be worked out."
+    return str(problem)
+
+
+@tool(annotations=LOCAL)
+async def get_map_info(
+    map_name: Annotated[
+        str | None,
+        Field(description="A map's name, such as Haven. Leave it out to list every map."),
+    ] = None,
+) -> dict[str, Any]:
+    """A map's size in meters, its sites and its callouts, from the map data on this computer.
+
+    size_m is the playable area across and down the minimap, floor_area_m2 the
+    floor the minimap draws, and minimap_covers_m the square the minimap
+    picture spans. callouts are the names the game gives places, such as
+    "A Main" or "Mid Courtyard". Without map_name every Spike map is listed
+    with its size. Nothing is fetched: the data comes with the server.
+    """
+    with tool_errors():
+        if map_name is None:
+            rows = [
+                {key: value for key, value in game_map.describe().items() if key != "callouts"}
+                for game_map in game_maps.all_maps()
+            ]
+            return {"maps": rows, "meta": LOCAL_META}
+        game_map = game_maps.find(map_name)
+        if game_map is None:
+            known = ", ".join(each.name for each in game_maps.all_maps())
+            raise ToolError(f"{map_name} is not one of the maps known here: {known}.")
+        return {**game_map.describe(), "meta": LOCAL_META}
 
 
 @tool
@@ -2330,15 +2471,72 @@ LOCAL_META = {
     "stale_reason": None,
     "ttl_remaining_seconds": None,
 }
-REPLAY_ROUNDS = (
-    "get_match_rounds tells a match round by round, kill by kill, from tracker.gg's data, "
-    "and get_round_stats sums up how rounds go over many matches."
+REPLAY_MEANWHILE = (
+    "get_match_details and get_match_rounds with the replay's match_id give the players' "
+    "names and every kill with who made it, from tracker.gg. get_round_stats sums up how "
+    "rounds go over many matches."
+)
+UTILITY_MEANWHILE = (
+    "ability_casts in get_match_details and get_player_agents counts how often each ability "
+    "was used. Tracker.gg does not know what an ability hit."
 )
 
 
 def replay_folder() -> Path | None:
     """The folder replays are read from: the one in the settings, or else the game's own."""
     return settings.replay_dir or replays.default_folder()
+
+
+def replay_rows(files: list[replays.ReplayFile], limit: int) -> list[dict[str, Any]]:
+    """The newest files with what a quick look inside each says, as many as fit one answer.
+
+    Looking inside stops once the answer is full, so a high limit does not mean
+    opening files that would not be shown.
+    """
+    rows: list[dict[str, Any]] = []
+    used = 0
+    for file in files[:limit]:
+        row = {**file.describe(), **replays.look_inside(file)}
+        used += len(json.dumps(row, separators=(",", ":")))
+        if used > ANSWER_BUDGET and rows:
+            break
+        rows.append(row)
+    return rows
+
+
+def replay_listing(limit: int) -> dict[str, Any]:
+    folder = replay_folder()
+    problem = replays.folder_problem(folder)
+    files, left_out = replays.scan(folder) if folder and not problem else ([], 0)
+    notes = [problem] if problem else []
+    if not (problem or files or left_out):
+        notes.append(
+            f"There are no replay files in {folder}. A replay appears there once it has "
+            "been downloaded in the game."
+        )
+    if left_out:
+        entries = "entry" if left_out == 1 else "entries"
+        notes.append(
+            f"Left out {left_out} {entries} ending in .vrf: folders, special files, broken "
+            "links, links that go round in a circle, and links that lead out of the replay "
+            "folder or to another computer are not used."
+        )
+    rows = replay_rows(files, limit)
+    if len(rows) < len(files):
+        more = " A higher limit lists more." if len(rows) == limit else ""
+        notes.append(
+            f"Only the newest {len(rows)} of the {len(files)} replay files are listed.{more}"
+        )
+    return compact(
+        {
+            "folder": str(folder) if folder else None,
+            "count": len(files),
+            "replays": rows,
+            "notes": notes or None,
+            "limitations": [replays.LOCAL_ONLY],
+            "meta": LOCAL_META,
+        }
+    )
 
 
 @tool(annotations=LOCAL)
@@ -2352,50 +2550,20 @@ async def list_local_replays(
     The replay folder is the one chosen as Replay folder in the extension's
     settings (TRN_REPLAY_DIR), or else the game's own, which only exists on
     Windows. Each file comes with its name ("file"), path, size and the time
-    it was last changed. analyze_replay takes either the name or the path.
-    Only files that really are in that folder are listed: links that lead out
-    of it or to another computer are left out, and "notes" says so.
+    it was last changed, and from a quick look inside: its match_id, map,
+    length, when it was recorded (by the game server's clock, with no time
+    zone) and game_version. A file that cannot be read has readable false
+    and a note that says why: not a VALORANT replay, a version of the format
+    this reader does not know, or damaged at its start. analyze_replay takes either the name or the
+    path. Only files that really are in that folder are listed: links that
+    lead out of it or to another computer are left out, and "notes" says so.
 
     Replays are local only. A replay exists on the computer of a player who
     was in the match and downloaded it in the game, and other players'
-    replays cannot be fetched from anywhere. Nothing inside a replay can be
-    read yet, so analysis_available is false.
+    replays cannot be fetched from anywhere.
     """
     with tool_errors():
-        folder = replay_folder()
-        problem = replays.folder_problem(folder)
-        files, left_out = replays.scan(folder) if folder and not problem else ([], 0)
-        notes = [problem] if problem else []
-        if not (problem or files or left_out):
-            notes.append(
-                f"There are no replay files in {folder}. A replay appears there once it has "
-                "been downloaded in the game."
-            )
-        if left_out:
-            entries = "entry" if left_out == 1 else "entries"
-            notes.append(
-                f"Left out {left_out} {entries} ending in .vrf or .dem: folders, special files, "
-                "broken links, links that go round in a circle, and links that lead out of the "
-                "replay folder or to another computer are not used."
-            )
-        rows = fit([file.describe() for file in files[:limit]])
-        if len(rows) < len(files):
-            more = " A higher limit lists more." if len(rows) == limit else ""
-            notes.append(
-                f"Only the newest {len(rows)} of the {len(files)} replay files are listed.{more}"
-            )
-        readable = replays.can_read()
-        return compact(
-            {
-                "folder": str(folder) if folder else None,
-                "count": len(files),
-                "replays": rows,
-                "analysis_available": readable,
-                "notes": notes or None,
-                "limitations": [replays.LOCAL_ONLY] + ([] if readable else [replays.UNDOCUMENTED]),
-                "meta": LOCAL_META,
-            }
-        )
+        return await asyncio.to_thread(replay_listing, limit)
 
 
 @tool(annotations=LOCAL)
@@ -2405,22 +2573,239 @@ async def analyze_replay(
         list[str] | None,
         Field(description="What you want to know about the match, in plain words."),
     ] = None,
+    rounds: Annotated[
+        list[int] | None,
+        Field(description="Only show these rounds in rounds and round_state, for example [1, 13]."),
+    ] = None,
 ) -> dict[str, Any]:
-    """Answer questions about one match from its replay file. Not built yet.
+    """Read one match from its replay file: the match, then round by round what happened.
 
-    Checks the file, and reads it once a reader for the replay format is
-    plugged in. Until then the answer has status "not_implemented", the
-    analyses that are planned (round state, line of sight, utility) and the
-    tools that answer similar questions today. No part of the replay is read.
+    results.summary has the match_id, map and map_size_m (the playable area
+    in meters, across and down the minimap), length, when it was recorded (by
+    the game server's clock, with no time zone), game_version, the agents
+    played, the score, and how many events of each kind there were.
+
+    results.rounds has each round's start and length, its kills with the
+    time, killer, victim, traded_after (when a teammate avenged the death
+    within 5 seconds) and, when known, distance_m, victim_faced_killer and
+    saw_first; multi_kill_players; when the spike was planted, defused or
+    exploded; and how many used their ultimate. Then each character's kills,
+    deaths, first kills and deaths, deaths_traded, trade_kills, multi-kills,
+    aces and ultimates.
+
+    results.round_state has how many were alive on each side after every
+    kill, first blood, clutch (the first time a side was down to its last
+    player: who, against how many, and whether that side won the round), who
+    won and how, and with the scoreboard the attackers and each team's buy.
+
+    results.line_of_sight has each player's sight-line totals: kills on
+    players facing them or facing away, deaths facing the killer or away,
+    kills through walls and how far they fought from. With vrfkit also
+    fights_seen_first, deaths_without_seeing_killer, how long they had the
+    victim in sight before a kill, and median_aim_off_deg: how far their view
+    was from the enemy when the line between them opened, which is crosshair
+    placement. results.movement (vrfkit only) has how far and fast each
+    player moved while alive, where they spent their time, and where
+    everyone was when the spike went down. get_replay_sight_lines lists each
+    kill's sight lines in full.
+
+    vrfkit, when it is set up, reads the replay's network data: where
+    everyone stood and looked twenty times a second. Sight lines then come
+    from the replay itself, smokes block them, and every character has its
+    agent. "vrfkit" says whether it was used and why not. Without vrfkit,
+    sight lines come from the match's saved scoreboard, at each kill only.
+
+    A replay names no players. When the match's scoreboard is saved
+    (get_match_details saves it), the replay's kills are lined up with it:
+    kills and characters get Riot IDs, agents and teams, and rounds get their
+    winner. "scoreboard" says when it was saved. Without it, teams are worked
+    out from who killed whom and not_available says what is missing. Nothing
+    is fetched by this tool.
+
+    What abilities hit cannot be read yet: not_built_yet lists that, and
+    meanwhile what to use instead. problems says which parts of the file
+    could not be read; reading goes on past them. status is "ok", "partial"
+    when part of the file could not be read or an analysis could not be done
+    (vrfkit not being set up does not count), or "unreadable" for a file that
+    cannot be read at all: not a VALORANT
+    replay, a version of the format this reader does not know, or damaged at
+    its start, as message says. rounds shows only those rounds; rounds that
+    do not fit in one answer are left off, and "note" says so.
 
     The file has to be in the replay folder: give its name or its path from
     list_local_replays. Replays are local only, and other players' replays
     cannot be fetched.
     """
+
     with tool_errors():
-        found = replays.open_replay(path, replay_folder())
-        answer = replays.analyze(found, replays.PLANNED, "Replay analysis", REPLAY_ROUNDS)
-        return {**answer, "questions": questions or [], "meta": LOCAL_META}
+        found, match_id = await asyncio.to_thread(look_at_replay, path)
+        board, saved = await saved_scoreboard(match_id)
+        network, used = await asyncio.to_thread(replay_network, found)
+        answer = await asyncio.to_thread(
+            replays.analyze,
+            found,
+            (),
+            REPLAY_MEANWHILE,
+            also=replays.BUILT,
+            mention=replays.PLANNED,
+            scoreboard=board,
+            network=network,
+            optional=("movement",) if used.get("why") == NO_VRFKIT else (),
+        )
+        answer = {**answer, "scoreboard": saved, "vrfkit": used, "questions": questions or []}
+        return compact({**fit_rounds(answer, rounds), "meta": LOCAL_META})
+
+
+def look_at_replay(path: str) -> tuple[replays.ReplayFile, str | None]:
+    """The replay a path names, and its match ID from a quick look inside."""
+    found = replays.open_replay(path, replay_folder())
+    return found, replays.look_inside(found).get("match_id")
+
+
+NO_VRFKIT = (
+    "vrfkit is not set up: build it as the README says, or set the vrfkit program (TRN_VRFKIT)."
+)
+
+
+def replay_network(found: replays.ReplayFile) -> tuple[vrfkit.Network | None, dict[str, str]]:
+    """What vrfkit reads from a replay's network data, and how that went, in words.
+
+    vrfkit's tables are kept in the data folder, so a replay is only decoded once.
+    """
+    program = vrfkit.find(settings.vrfkit, BASE_DIR)
+    if program is None:
+        return None, {"used": "no", "why": NO_VRFKIT}
+    try:
+        made = vrfkit.version(program)
+        out = vrfkit.export(program, found.path.resolve(), settings.data_dir / "replay-exports")
+        network = vrfkit.read(out)
+    except vrfkit.VrfkitError as exc:
+        return None, {"used": "no", "why": str(exc)}
+    except (OSError, ValueError, KeyError) as exc:
+        log.exception("reading vrfkit's tables failed")
+        return None, {"used": "no", "why": f"vrfkit's tables could not be read: {exc}"}
+    used = {"used": "yes", "version": made}
+    if made and not made.startswith(vrfkit.VERSION):
+        used["note"] = f"This server was written for vrfkit {vrfkit.VERSION}x, not {made}."
+    return network, used
+
+
+def fit_rounds(answer: dict[str, Any], wanted: list[int] | None) -> dict[str, Any]:
+    """A replay answer with only the rounds asked for, and as many as fit in one answer."""
+    parts = [
+        part
+        for name in ("rounds", "round_state")
+        if isinstance(part := (answer.get("results") or {}).get(name), dict) and part.get("rounds")
+    ]
+    played = sorted({row["round"] for part in parts for row in part["rounds"]})
+    if wanted:
+        for part in parts:
+            part["rounds"] = [row for row in part["rounds"] if row["round"] in wanted]
+        if played and not set(wanted) & set(played):
+            answer["note"] = f"No such round. This replay has rounds {played[0]} to {played[-1]}."
+    numbers = sorted({row["round"] for part in parts for row in part["rounds"]})
+    keep = len(numbers)
+    while keep > 1 and len(json.dumps(answer, separators=(",", ":"))) > ANSWER_BUDGET:
+        keep -= 1
+        for part in parts:
+            part["rounds"] = [row for row in part["rounds"] if row["round"] in numbers[:keep]]
+    if keep < len(numbers):
+        answer["note"] = (
+            f"Only rounds {numbers[0]} to {numbers[keep - 1]} fit in this answer. Ask for the "
+            "others with rounds."
+        )
+    return answer
+
+
+@tool(annotations=LOCAL)
+async def get_replay_sight_lines(
+    path: ReplayPathArg,
+    riot_id: Annotated[
+        str | None, Field(description="Only list the kills this player made or died to.")
+    ] = None,
+    rounds: Annotated[
+        list[int] | None, Field(description="Only list the kills of these rounds.")
+    ] = None,
+) -> dict[str, Any]:
+    """Who could see whom at each kill of a replay, and who saw whom first.
+
+    With vrfkit set up, positions and views are the replay's own, twenty a
+    second. Every kill then has round, at (seconds into the round), killer,
+    victim, distance_m, height_m (how far the killer stood above the victim),
+    killer_place and victim_place (the map's callouts), wall_between (a wall
+    or a smoke between them), victim_faced_killer, killer_saw_victim_for and
+    victim_saw_killer_for (how many seconds each had the other in sight just
+    before the kill, 0 when never) and saw_first (killer, victim or both).
+    "players" totals that per player, including fights_seen_first and
+    deaths_without_seeing_killer.
+
+    Without vrfkit the positions come from the match's saved scoreboard
+    (get_match_details saves it), at the moment of each kill only, so who saw
+    whom first is not known. Sight is judged flat on the minimap's floor:
+    heights, boxes and doors do not block a line, smokes only with vrfkit.
+    riot_id needs the scoreboard saved, since a replay names no players.
+    riot_id and rounds narrow the kills listed, not the totals. "vrfkit"
+    says whether it was used and why not.
+    """
+    with tool_errors():
+        focus = str(RiotId.parse(riot_id)) if riot_id else None
+        found, match_id = await asyncio.to_thread(look_at_replay, path)
+        board, saved = await saved_scoreboard(match_id)
+        if focus and board is None:
+            raise ToolError(
+                "The replay names no players, so riot_id needs the match's scoreboard saved: "
+                f"get_match_details with {match_id or 'the match ID'} saves it."
+            )
+        if focus:
+            focus = next((p.riot_id for p in board.players if same_player(p.riot_id, focus)), None)
+            if focus is None:
+                raise ToolError(f"{riot_id} did not play in this match.")
+        network, used = await asyncio.to_thread(replay_network, found)
+
+        def judge() -> dict[str, Any]:
+            match = replays.load(found, scoreboard=board, network=network)
+            return replay_analyses.sight_lines(match, rounds=rounds, focus=focus)
+
+        try:
+            lines = await asyncio.to_thread(judge)
+        except replays.ReplayNotSupportedError as exc:
+            raise ToolError(str(exc)) from exc
+        except replay_analyses.NotAvailable as exc:
+            why = used.get("why")
+            raise ToolError(f"{exc} vrfkit was not used: {why}" if why else str(exc)) from exc
+        kills = lines.pop("kills", [])
+        shown = fit(kills, ANSWER_BUDGET - len(json.dumps(lines, separators=(",", ":"))))
+        note = None
+        if len(shown) < len(kills):
+            note = (
+                f"Only the first {len(shown)} of {len(kills)} kills fit in this answer. Ask for "
+                "some rounds, or one player's kills, to see the rest."
+            )
+        return compact(
+            {
+                "replay": found.describe(),
+                "match_id": match_id,
+                **lines,
+                "kills": shown,
+                "note": note,
+                "scoreboard": saved,
+                "vrfkit": used,
+                "meta": LOCAL_META,
+            }
+        )
+
+
+async def saved_scoreboard(match_id: str | None) -> tuple[MatchDetails | None, dict | None]:
+    """The match's scoreboard if it is in the cache, and when it was saved. Never fetches."""
+    if not match_id:
+        return None, None
+    try:
+        loaded = await load_match(match_id, refused="Replay tools only use saved scoreboards.")
+        board = MatchDetails.model_validate(loaded.value)
+    except (TrackerError, ValueError):
+        return None, None
+    saved = datetime.fromtimestamp(loaded.fetched_at, UTC).isoformat(timespec="seconds")
+    return board, {"source": "tracker.gg, saved in the cache", "saved_at": saved}
 
 
 @tool(annotations=LOCAL)
@@ -2428,23 +2813,23 @@ async def get_utility_effectiveness(path: ReplayPathArg) -> dict[str, Any]:
     """What a player's abilities achieved in one match, from its replay file. Not built yet.
 
     Meant to answer questions such as "how many of my flashes blinded an
-    enemy?" and "how many stuns led to a kill?". For now it checks the file
-    and answers with status "not_implemented" and what is planned. No part of
-    the replay is read.
+    enemy?" and "how many stuns led to a kill?". That needs the part of a
+    replay that cannot be read yet, so for now the answer has status
+    "partial": the match's summary from the replay, with how many events of
+    each kind its timeline has (ultimates counted once per player per round),
+    and in not_built_yet what the utility analysis will answer.
 
     The file has to be in the replay folder: give its name or its path from
     list_local_replays. Replays are local only, and other players' replays
     cannot be fetched.
     """
-    with tool_errors():
+
+    def read() -> dict[str, Any]:
         found = replays.open_replay(path, replay_folder())
-        answer = replays.analyze(
-            found,
-            (replays.UTILITY,),
-            "Utility analysis",
-            "ability_casts in get_match_details and get_player_agents counts how often each "
-            "ability was used. Tracker.gg does not know what an ability hit.",
-        )
+        return replays.analyze(found, (replays.UTILITY,), UTILITY_MEANWHILE)
+
+    with tool_errors():
+        answer = await asyncio.to_thread(read)
         return {**answer, "meta": LOCAL_META}
 
 

@@ -10,7 +10,7 @@ An MCP server that lets an AI assistant read Valorant stats from
 ![platform](https://img.shields.io/badge/platform-macOS-8b949e?style=flat-square)
 ![mcp](https://img.shields.io/badge/MCP-server-24292f?style=flat-square)
 
-[What you can ask](#what-you-can-ask) · [What you get](#what-you-get) · [Quick start](#quick-start) · [Tools](#tools) · [How it works](#how-it-works) · [Reference](#reference)
+[What you can ask](#what-you-can-ask) · [What you get](#what-you-get) · [Quick start](#quick-start) · [Tools](#tools) · [How it works](#how-it-works) · [v1.1 patch notes](#v11-patch-notes) · [Reference](#reference)
 
 </div>
 
@@ -33,13 +33,22 @@ Give your Riot ID once, then ask.
 - "What share of players is my rank in the top of?"
 - "Which agent should I pick on Bind this act?"
 - "Who is better on Split this act, me or Friend#NA1?"
+- "In my last match, how often was I killed by someone I wasn't facing?"
+- "Go through my newest replay: which rounds did we lose after getting first blood?"
+- "In that replay, in how many of my deaths did the enemy see me first?"
 
 ## What you get
 
-- **19 tools** for your profile, agents, maps, weapons, matches, teammates,
-  rank history and leaderboards, plus three for replay files.
+- **20 tools** for your profile, agents, maps, weapons, matches, teammates,
+  rank history and leaderboards, plus one for maps and four for replay files.
 - **Round by round.** Every round of a match: who bought what, the plant and
   the defuse, and each kill in order.
+- **Sight lines.** Who could see whom at each kill, from where everyone stood
+  and looked, on each map's floor plan.
+- **Replays.** Your own replay files, read round by round: kills, plants,
+  ultimates, who was left alive on each side, and clutches. With vrfkit, where
+  everyone stood and looked the whole match: who saw whom first, crosshair
+  placement and movement.
 - **Teammates.** Who you play with most, how they do, and your record with and
   without each of them.
 - **Comparisons.** Who is better, on the same act and on one map if you ask,
@@ -176,6 +185,7 @@ On Windows the data is kept in `.valorant-trn-mcp` in your user folder.
 | `get_recent_matches` | Recent matches with your line and every teammate's |
 | `get_match_details` | The full scoreboard of one match |
 | `get_match_rounds` | One match round by round, with every kill in order |
+| `get_sight_lines` | Who could see whom at each kill of a match, and each player's sight-line totals |
 | `get_round_stats` | How rounds go over many matches: by side, after a plant, on pistol rounds, after the first kill, by buy |
 | **Your teammates** | |
 | `get_teammate_stats` | Your most played teammates, their stats, and your record with and without each |
@@ -188,15 +198,17 @@ On Windows the data is kept in `.valorant-trn-mcp` in your user folder.
 | `get_leaderboard` | The ranked leaderboard of a region |
 | `get_meta_insights` | Which agents and maps are strong across all tracked matches |
 | `get_game_data` | Lists of agents, maps, weapons and acts |
+| `get_map_info` | A map's size in meters, its sites and its callouts |
 | `search_player` | Find a Riot ID from a name |
 | **Replays** | |
-| `list_local_replays` | The replay files in the replay folder |
-| `analyze_replay` | Checks a replay file. Reading one is not built yet |
+| `list_local_replays` | The replay files in the replay folder, with each one's map, match and date |
+| `analyze_replay` | One match from its replay file, round by round: kills, plants, defuses, explosions, ultimates, who was alive, clutches, sight lines, movement |
+| `get_replay_sight_lines` | Each kill of a replay: sight lines, who saw whom first, where each was aiming |
 | `get_utility_effectiveness` | What your abilities achieved in a match. Not built yet |
 
 Every parameter is listed under [Using the tools](#using-the-tools). Replays
-only exist on the computer of someone who played the match, and none can be
-read yet: see [Replays](#replays).
+only exist on the computer of someone who played the match, and only part of
+one can be read: see [Replays](#replays).
 
 ## How it works
 
@@ -218,6 +230,77 @@ flowchart LR
 Twenty new matches take about a minute the first time and come from the cache
 after that.
 
+## v1.1 patch notes
+
+What changed since 1.0.0.
+
+**New**
+
+- `compare_players` answers "who is better?" for two to ten players. Everyone
+  is compared on the same act, and on one map if you ask. The weights are ACS
+  0.3, K/D 0.25, KAST 0.2, ADR 0.15 and win rate 0.1 unless you pass your own.
+  The answer has a one-line summary, what each stat added to each score, who
+  could not be ranked and why, and notes on small or uneven samples. See
+  [Comparing players](#comparing-players).
+- Three tools for replay files: `list_local_replays`, `analyze_replay` and
+  `get_utility_effectiveness`. They read the `.vrf` files the game saves: the
+  map, the match and the agents, then round by round every kill, plant,
+  defuse, explosion and ultimate, how many were alive on each side after every
+  kill, trades, multi-kills and clutches. With the match's scoreboard saved,
+  every player is named. With vrfkit set up, where everyone stood and looked
+  twenty times a second is read too: sight lines at every kill, who saw whom
+  first, crosshair placement and how each player moved. What abilities hit
+  cannot be read yet. Only files in your replay folder are used. See
+  [Replays](#replays).
+- `get_replay_sight_lines`: each kill of a replay with its sight lines, who saw
+  whom first and where each player was aiming.
+- `get_sight_lines`: who could see whom at each kill of any match, from where
+  tracker.gg says everyone stood and looked, judged on the map's floor plan.
+  See [Sight lines](#sight-lines).
+- `get_map_info`: a map's size in meters, its floor area, sites and callouts.
+- A Replay folder setting in Claude Desktop, or `TRN_REPLAY_DIR` elsewhere, and
+  a vrfkit program setting, or `TRN_VRFKIT`.
+- Two new dependencies, pyarrow and numpy, to read vrfkit's tables and judge
+  sight lines quickly.
+
+**Changed**
+
+- Every answer says how fresh it is. It comes as `data` plus `meta`: fetched
+  now or from the cache, when, and whether it is stale and why. A stale answer
+  starts with a warning in plain words. See
+  [How fresh an answer is](#how-fresh-an-answer-is).
+- A "rate limited" answer from tracker.gg is no longer retried. Requests pause
+  for five minutes instead, twice as long each time it happens again, up to an
+  hour. Every copy of the server keeps to the pause, also after a restart.
+- Copies of the server take strict turns. Claude Desktop runs two.
+- Once tracker.gg turns a request down, the rest of that call comes from the
+  cache, for scoreboards and for compared players.
+- A request waits before it moves on to FlareSolverr, and does not move on at
+  all during a rate-limit pause.
+- Data more than a week past its refresh time is never served, and neither is
+  data saved while the computer's clock was ahead.
+- Lists of maps, agents and acts that cannot be refreshed mark the answer as
+  stale.
+- Paths in the settings may start with `~`.
+- The server reports its version, 1.1.0.
+- This README: Quick start for a clean machine, steps for Windows, and
+  sections on freshness, comparisons and replays.
+
+**Unchanged**
+
+- The 18 tools of 1.0.0 take the same inputs. Their answers now come wrapped
+  in `data` and `meta`.
+
+**Tested**
+
+- Over 1,300 offline tests, none of which can reach tracker.gg. The replay
+  reader was also run on three real replays from patches 11.06, 12.05 and
+  12.09. Version 1.1 has not been run against the live site yet, because
+  tracker.gg was rate limiting the connection it was built on.
+
+To update Claude Desktop, pack and install it again: steps 4 and 5 of
+[Quick start](#quick-start).
+
 ## Reference
 
 <a id="using-the-tools"></a>
@@ -235,6 +318,8 @@ after that.
 | `get_recent_matches(riot_id, limit, playlist, include_opponents, detailed, skip, map_name, agent, season, force_refresh)` | Match history with the player's line and every teammate's line |
 | `get_match_details(match_id_or_url, detailed)` | Full scoreboard: both teams, all ten players |
 | `get_match_rounds(match_id_or_url, rounds, riot_id, detailed)` | One match round by round: result, economy, plant and defuse, and every kill in order |
+| `get_sight_lines(match_id_or_url, riot_id, rounds, force_refresh)` | For each kill: distance, both players' places, whether a wall stood between them, whether the victim faced the killer, and which of the victim's teammates had a line on the killer. Per player: kills on players facing them or facing away, deaths facing the killer or away, and average fight distance |
+| `get_map_info(map_name)` | A map's playable size in meters, floor area, sites and callouts, or every map's size without a name |
 | `get_round_stats(riot_id, map_name, agent, limit_matches, playlist)` | How rounds go for the player's team over recent matches: by side, after a plant, on pistol rounds, after the first kill, by buy |
 | `get_teammate_stats(riot_id, map_name, agent, limit_matches, playlist, top, detailed)` | Teammates in the matches analysed, their stats, per-map breakdown, and your record with and without each |
 | `get_top_teammates(riot_id, playlist)` | Tracker.gg's own list of the most played teammates over the last months, and the player's record by party size |
@@ -247,9 +332,10 @@ after that.
 | `get_game_data(kind)` | Reference lists: agents, maps, weapons, acts, playlists |
 | `search_player(query)` | Riot IDs matching a name |
 | `compare_players(riot_ids, weights, playlist, act, map_name, min_games, force_refresh)` | A ranking by weighted score on one act, and one map if asked, with a breakdown per stat, the lead over the next player, and who could not be ranked and why |
-| `list_local_replays(limit)` | Replay files in the replay folder, newest first |
-| `analyze_replay(path, questions)` | Status `not_implemented`, with what is planned |
-| `get_utility_effectiveness(path)` | Status `not_implemented`, with what is planned |
+| `list_local_replays(limit)` | Replay files in the replay folder, newest first, each with its match ID, map, length, date and game version |
+| `analyze_replay(path, questions, rounds)` | A summary of the match with the map's size, each round's kills, trades, spike times and ultimates, who was alive on each side after every kill, clutches, each character's kills and deaths, sight-line totals, and with vrfkit how each player moved. Names need the match's scoreboard saved |
+| `get_replay_sight_lines(path, riot_id, rounds)` | For each kill: distance, height, places, wall or smoke between them, whether the victim faced the killer, and with vrfkit how long each had the other in sight, who saw whom first and where each was aiming when the line opened. Per player totals, with crosshair placement |
+| `get_utility_effectiveness(path)` | The match's summary, and what the utility analysis will answer once it is built |
 
 Every tool returns a JSON object with the answer under `data` and a `meta`
 block that says where it came from and how fresh it is (see below).
@@ -661,6 +747,7 @@ Copy `.env.example` to `.env`. Everything is optional.
 | `TRN_FLARESOLVERR_TIMEOUT_MS` | `60000` | FlareSolverr challenge timeout |
 | `TRN_DATA_DIR` | `.data` | SQLite cache, browser profiles and the pacing shared between copies |
 | `TRN_REPLAY_DIR` | | Folder with replay files for the replay tools, for example `~/replays`. Only files in it are read. Empty means the game's own folder, which only exists on Windows |
+| `TRN_VRFKIT` | | The vrfkit program, for where players were and looked in a replay. Empty means one on the PATH, or one built into `.tools/vrfkit` in the project. See [Replays](#replays) |
 | `TRN_LOG_LEVEL` | `INFO` | Logs go to stderr |
 | `MCP_TRANSPORT` / `MCP_HOST` / `MCP_PORT` | `stdio` / `127.0.0.1` / `8000` | Transport defaults |
 
@@ -750,13 +837,13 @@ Approximate cost of a call on a cold cache:
 | `get_player_maps`, `get_player_weapons` | 1 after an overview, otherwise 2. The second of the two is free |
 | `get_recent_matches`, `get_round_stats` | 1 per 20 matches, plus 1 per match not seen before |
 | `get_teammate_stats` | The same, plus 1 for the most-played list it shares with `get_top_teammates` |
-| `get_match_details`, `get_match_rounds`, `search_player` | 1 |
+| `get_match_details`, `get_match_rounds`, `get_sight_lines`, `search_player` | 1 |
 | `get_top_teammates`, `get_daily_stats` | 1 for the two together |
 | `get_stat_history`, `get_leaderboard`, `get_rank_distribution` | 1 |
 | `get_meta_insights` | 2 |
 | `get_premier_team` | 1, plus 1 to look the team up from a player |
 | `compare_players` | 1 per player, or 2 for all acts, another act, another playlist or one map. Once a request fails, the other players come from the cache only |
-| The replay tools | 0. They only look at files on this computer |
+| The replay tools, `get_map_info` | 0. They only look at files on this computer and the saved cache |
 | `get_game_data`, and the first comparison or the first use of a map, agent or act filter | 1, then nothing for a week. They are fetched again sooner when the act ends or a name is not on them |
 
 Scoreboards cost the most. Twenty new matches take about a minute, after which
@@ -790,22 +877,107 @@ players, so teammate analysis covers them.
 
 <a id="replays"></a>
 <details>
-<summary><b>Replays</b> &nbsp;·&nbsp; local only, and not read yet</summary>
+<summary><b>Replays</b> &nbsp;·&nbsp; local only, with positions from vrfkit</summary>
 
-Three tools work with replay files: `list_local_replays`, `analyze_replay` and
-`get_utility_effectiveness`. The first lists the files in the replay folder.
-The other two check a file and answer with status `not_implemented`, what is
-planned, and which tools answer similar questions today.
+Four tools work with the replay files the game saves: `list_local_replays`,
+`analyze_replay`, `get_replay_sight_lines` and `get_utility_effectiveness`.
 
 **Replays are local only.** A replay exists on the computer of a player who
 was in the match and downloaded it in the game, and nowhere else. This server
 cannot fetch a replay, and there is no way to get another player's replays
 through it. Tracker.gg does not have them either.
 
+**What is read.** A replay is a `.vrf` file named after its match. It is an
+Unreal Engine network replay that the game server recorded, and two parts of
+it are stored plainly:
+
+- The header: the map, the game version, when the match was recorded, how long
+  it ran, its match ID and the agent each player picked.
+- The timeline the server wrote: when each round started, every kill with its
+  killer and victim, each ultimate, and spike plants, defuses and explosions.
+
+`analyze_replay` turns these into:
+
+- a summary: map and its size in meters, match ID, length, date, game
+  version, agents and score
+- each round: when it started and how long it ran, its kills in order with the
+  deaths a teammate traded within 5 seconds, multi-kills, when the spike was
+  planted, defused or went off, how many used their ultimate, and the side
+  switch
+- the state of each round: how many were alive on each side after every kill,
+  first blood, the clutch if there was one, who won and how, and with the
+  scoreboard the attackers and each team's buy
+- each character's kills, deaths, first kills and deaths, trades, multi-kills,
+  aces and the rounds in which they used their ultimate
+- each player's sight-line totals, once the scoreboard is saved or vrfkit is
+  set up
+
+`list_local_replays` takes a quick look into each file for its map, match ID,
+length and date.
+
+**Names and sight lines.** A replay numbers the players' characters but does
+not name them. When the match's scoreboard is saved, which
+`get_match_details` with the replay's match ID does, the replay tools line up
+the replay's kills with the scoreboard's, round by round, and so know who each
+character is. Kills and characters then get Riot IDs, agents and teams, and
+rounds get their winner. Without the scoreboard the two teams are worked out
+from who killed whom. The replay tools never fetch anything themselves.
+
+Each kill in `analyze_replay` gets its distance and whether the victim faced
+the killer. `get_replay_sight_lines` gives each kill's sight lines in full:
+where both players stood (the map's callouts, such as "A Main"), whether a wall
+stood between them, and with vrfkit who saw whom first. Without vrfkit they
+come from the scoreboard's positions. See [Sight lines](#sight-lines).
+
+**With vrfkit.** The rest of a replay is network data, compressed with Oodle
+and scrambled in a way that changes with every patch. vrfkit, an open-source
+reader, decodes it, and the replay tools use it when it is set up. It adds:
+
+- where every player stood and looked, twenty times a second
+- sight lines at every kill from the replay itself, with smokes blocking them
+  while they are up
+- for each kill, how long each player had the other in sight, who saw whom
+  first, and how many degrees each one's view was from the other when the line
+  between them opened: crosshair placement
+- how far and fast each player moved, where they spent their time, and where
+  everyone was when the spike went down
+- each character's agent, without the scoreboard
+
+Setting it up on this Mac takes Rust (`rustup`) and about two minutes:
+
+```bash
+git clone --depth 1 --branch v0.7.0 https://github.com/yakisoba0728/vrfkit.git .tools/vrfkit
+cd .tools/vrfkit && cargo build --release --locked
+```
+
+The server finds it in `.tools/vrfkit` by itself. For Claude Desktop, choose
+`.tools/vrfkit/target/release/vrfkit` as the vrfkit program in the extension's
+settings, since the installed bundle is a copy without `.tools`. On Windows,
+vrfkit's release page has a ready-made `vrfkit.exe`. The first look at a
+replay takes a second or two; vrfkit's tables are then kept in the data
+folder (`replay-exports`, about 40 MB each, the six most recent), so later
+looks are quick. Without vrfkit everything else still works, and `"vrfkit"`
+in an answer says why it was not used.
+
+**What is not read.** What abilities hit, so `get_utility_effectiveness` gives
+the match's summary and what it will answer once that part is built.
+
 What else to know:
 
-- Nothing inside a replay is read yet. The format is not documented, and no
-  reader for it exists here.
+- A part of a file that cannot be read, such as the end of a download that was
+  cut off, is named in `problems`, and reading goes on with the rest. A round
+  start that could not be read is named too, and the other rounds keep their
+  numbers. A file that cannot be read at all (not a VALORANT replay, a version
+  of the format this reader does not know, or damaged at its start) gets
+  status `unreadable`, with the match ID from its name if it has one.
+- The server writes some ultimates into the timeline more than once, so a
+  round's `ultimates` counts players, not events.
+- The timeline has no revives, so after a Sage or Clove revive a side has one
+  more player alive than `round_state` counts.
+- The game plays a replay only on the patch it was recorded on, and clears old
+  ones out of its folder after a while. Reading one here does not depend on the
+  patch. To keep replays, copy them to a folder of your own and choose that as
+  the Replay folder.
 - Only files in the replay folder are used. That is the folder chosen as
   Replay folder in the extension's settings in Claude Desktop, or
   `TRN_REPLAY_DIR`, or else the game's own folder,
@@ -814,7 +986,7 @@ What else to know:
 - A replay is named by its file name or its path. A name or a relative path
   counts from the replay folder. Spaces, quotes (also curly ones and
   backticks) and invisible marks around a pasted path are ignored. Files
-  ending in `.vrf` or `.dem` count as replays, since guides name both.
+  ending in `.vrf` count as replays.
 - A path that is not in the replay folder as it is written is refused before
   anything is looked at. One that gets out of the folder through a link is
   refused too. A link to another file in the folder works, and so does a
@@ -831,18 +1003,72 @@ What else to know:
 - `list_local_replays` lists the newest 50 (`limit` goes up to 500, cut to what
   fits in one answer), and says how many there are and what was left out.
 
-Where a reader plugs in, in `scraper/replay.py`:
+How it fits together, in `scraper/`:
 
 | Part | What it does |
 | --- | --- |
-| `ReplayParser` | Turns a replay file into the match as a list of events. Setting `parser` to one is all `analyze_replay` needs to start reading |
-| `ReplayAnalyzer` | Answers one kind of question from a replay that has been read. `summary` exists already: the map, the players, the rounds and the events by kind |
-| `round_state` (planned) | Who was alive and where at any moment, and how a round was won or lost |
-| `line_of_sight` (planned) | Who could see whom, and which angles a player held or died from |
+| `vrf.py` | Reads a `.vrf` file: its info section, its header and its timeline. The network data is left to vrfkit |
+| `vrfkit.py` | Runs vrfkit on a replay, keeps its tables, and reads from them where everyone stood and looked, whose character is whose, and the smokes |
+| `ReplayParser` in `replay.py` | Turns a replay file into the match as a list of events. `parser` is the `.vrf` reader, and a fuller one can take its place |
+| `ReplayAnalyzer` in `replay_analyses.py` | Answers one kind of question from a replay that has been read: `summary`, `rounds`, `round_state`, `line_of_sight` and `movement` exist |
+| `replay_movement.py` | Who saw whom first before each kill, where each was aiming, and how each player moved, from vrfkit's positions |
 | `utility` (planned) | How many flashes blinded an enemy, how many stuns led to a kill, how long smokes covered what they should |
 
 Until then, `get_match_rounds` and `get_round_stats` give the round-by-round
 data that tracker.gg keeps for a match.
+
+The layout of `.vrf` files comes from two open-source readers that worked it
+out across more than a thousand replays: vrfkit (Apache-2.0) and
+ValorantReplayParser (MIT). The reader here is written separately and copies
+no code from them. vrfkit also decodes the network data, and the replay tools
+run it as a separate program when it is set up.
+
+</details>
+
+<a id="sight-lines"></a>
+<details>
+<summary><b>Sight lines</b> &nbsp;·&nbsp; who could see whom, on the floor plan</summary>
+
+At every kill, plant and defuse tracker.gg records where each living player
+stood and which way they looked. `get_sight_lines` uses that to tell, for each
+kill, whether a wall stood between killer and victim, whether the victim faced
+the killer, and which of the victim's teammates had a line on the killer at
+that moment. It adds it up per player: kills on players facing them or facing
+away, deaths facing the killer or away, deaths with a teammate watching the
+killer, kills through walls and how far they fought from.
+
+For a replay, `get_replay_sight_lines` and `analyze_replay` do the same. With
+vrfkit they use the replay's own positions, twenty a second, so they also
+tell who saw whom first before each kill, how long each had the other in
+sight, and where each was aiming when the line between them opened.
+`median_aim_off_deg` per player sums that up as crosshair placement. Smokes
+block a line while they are up, as circles of about 4 m (3.4 m for Jett's).
+
+How it is judged:
+
+- **Flat.** Sight lines are drawn on the minimap's floor plan. A wall is any
+  part the minimap does not draw as floor, one pixel thick or more, about 14 cm
+  each, and every pixel along a line is checked, except the wall pixels a
+  player stands in at either end. Heights are not known: a ledge and the floor
+  under it count as one, and boxes, smokes and doors never block a line.
+- **In view** means within VALORANT's field of view of 103 degrees across,
+  centred on where the player looked.
+- **Snapshots.** tracker.gg's positions exist at the moment of each kill, plant
+  and defuse only, so with them "who saw whom first" cannot be told. vrfkit's
+  can.
+- A team kill is marked `team_kill` and left out of the totals, as on
+  scoreboards.
+- **Checked against the data.** If fewer than nine in ten of a match's
+  positions fall on the drawn floor, the drawing and the positions do not line
+  up, and walls are left out (`walls_judged` is false).
+- A scoreboard saved before positions were kept has none: `force_refresh=true`
+  fetches it again, which costs one request.
+
+The floor plans, callouts and sizes come from valorant-api.com and are kept in
+`scraper/maps.json`, so nothing is fetched to use them.
+`uv run python tools/build_map_data.py` writes the file again, for example
+after a new map. On Breeze, Pearl and Sunset some callouts fall off the drawn
+floor, so places there can be named after the wrong callout.
 
 </details>
 
@@ -859,8 +1085,11 @@ data that tracker.gg keeps for a match.
 - Act and career totals are tracker.gg's own aggregates and can be a few off
   their breakdowns (clutches by size, kills per side).
 - Kill distances assume the game's units are centimetres.
-- Positions are minimap coordinates. Tracker.gg does not name the place, so
-  nothing here says "A Main" or "Heaven". Only spike plants carry a site.
+- Positions in `get_match_rounds` are minimap coordinates. `get_sight_lines`
+  and `analyze_replay` name places after the nearest of the map's callouts,
+  which is close but not exact: a callout is a point, not the area around it.
+- Sight lines are judged flat on the minimap's floor plan, at the moment of
+  each kill: heights, boxes, smokes and doors are not taken into account.
 - The spending limits behind the buy types are not published. The ones used
   here reproduce tracker.gg's own counts on every match tested.
 - Modes without rounds, such as deathmatch, have no round data.
@@ -873,7 +1102,8 @@ data that tracker.gg keeps for a match.
   parameters than could be found, so only teams are covered.
 - Personal details tracker.gg shows next to stats (country, linked social
   accounts, site membership) are left out.
-- A stored match takes about 80 KB in the cache with its rounds.
+- A stored match takes about 150 KB in the cache, with its rounds and where
+  everyone stood at each kill.
 - MVPs, trade kills, thrifty rounds, the tracker score and damage taken per
   weapon exist per act only, so all-act results leave them out.
 - Tracker.gg has no kills per ability. Kills made with an ability show up in
@@ -907,13 +1137,22 @@ manifest.json          Claude Desktop bundle description
 scraper/
   trn.py               Browser session, FlareSolverr client, pacing, retries
   locks.py             File locks shared between copies of the server
-  replay.py            Replay files: finding and checking them, and where a reader plugs in
+  replay.py            Replay files: finding and checking them, and reading them
+  replay_analyses.py   What the replay tools tell: rounds, round state, sight lines
+  vrf.py               Reading VALORANT's .vrf replay files
+  vrfkit.py            Running vrfkit and reading its tables
+  replay_movement.py   Sight before each kill, and movement, from vrfkit's positions
+  maps.py, maps.json   Each map's floor plan, size in meters and callouts
+  sight.py             Sight lines on a map's floor plan
+  sightlines.py        Sight lines at each kill of a match
   parsers.py           Tracker.gg JSON (or HTML-wrapped JSON) to models
   utils.py             Riot ID parsing, playlist names, URL building
   exceptions.py        Error types
 cache/
   sqlite_cache.py      SQLite cache with per-entry TTLs
 tests/                 Offline tests on made-up sample data
+tools/
+  build_map_data.py    Writes scraper/maps.json from valorant-api.com
 assets/                The banner at the top of this page
 ```
 

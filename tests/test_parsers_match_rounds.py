@@ -72,15 +72,19 @@ def test_plants_are_counted_per_team_and_site(match):
 
 def test_spike_plant_and_detonation(rounds):
     played = rounds[1]
-    assert played.plant == SpikeEvent(by=BRIM, site="A", time=30.0, at=[0.4, 0.3])
+    assert played.plant == SpikeEvent(
+        by=BRIM, site="A", time=30.0, at=[0.4, 0.3], pos=[2000, -1000]
+    )
     assert played.detonated_at == 75.0
     assert played.defuse is None
 
 
 def test_spike_plant_and_defuse(rounds):
     played = rounds[3]
-    assert played.plant == SpikeEvent(by=SAGE, site="B", time=40.0, at=[0.6, 0.6])
-    assert played.defuse == SpikeEvent(by=JETT, time=70.0, at=[0.6, 0.6])
+    assert played.plant == SpikeEvent(
+        by=SAGE, site="B", time=40.0, at=[0.6, 0.6], pos=[-1000, 1000]
+    )
+    assert played.defuse == SpikeEvent(by=JETT, time=70.0, at=[0.6, 0.6], pos=[-1000, 1000])
     assert played.detonated_at is None
 
 

@@ -31,7 +31,14 @@ from models import (
 from scraper import UpstreamError, parsers
 
 DAY = 86400
-REPLAY_TOOLS = {"list_local_replays", "analyze_replay", "get_utility_effectiveness"}
+# Tools that only read files on this computer.
+LOCAL_TOOLS = {
+    "list_local_replays",
+    "analyze_replay",
+    "get_replay_sight_lines",
+    "get_utility_effectiveness",
+    "get_map_info",
+}
 PLAYER = sp.BRIM
 
 
@@ -154,6 +161,7 @@ TOOLS = {
     ),
     "get_match_details": (lambda: server.get_match_details(match_id_or_url=sp.MATCH_ID), 31),
     "get_match_rounds": (lambda: server.get_match_rounds(match_id_or_url=sp.MATCH_ID), 31),
+    "get_sight_lines": (lambda: server.get_sight_lines(match_id_or_url=sp.MATCH_ID), 31),
     "get_round_stats": (lambda: server.get_round_stats(riot_id=PLAYER, ctx=Progress()), 2),
     "get_teammate_stats": (lambda: server.get_teammate_stats(riot_id=PLAYER, ctx=Progress()), 2),
     "compare_players": (lambda: server.compare_players(riot_ids=[PLAYER, sp.JETT]), 2),
@@ -192,7 +200,7 @@ def ask(name):
 def test_every_tool_that_reads_tracker_is_covered_here():
     registered = {tool.name for tool in asyncio.run(server.mcp.list_tools())}
 
-    assert registered - REPLAY_TOOLS == set(TOOLS)
+    assert registered - LOCAL_TOOLS == set(TOOLS)
 
 
 @pytest.mark.parametrize("name", TOOLS)

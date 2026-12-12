@@ -356,6 +356,17 @@ class MatchTeam(Model):
     plants_by_site: dict[str, int] | None = None
 
 
+class Spot(Model):
+    """Where a player stood and looked at one moment, in the game's own units."""
+
+    riot_id: str
+    # Centimetres.
+    x: float
+    y: float
+    # Radians in the game's x and y: the player looked along (cos view, sin view).
+    view: float | None = None
+
+
 class SpikeEvent(Model):
     by: str | None = None
     site: str | None = None
@@ -363,6 +374,9 @@ class SpikeEvent(Model):
     time: float | None = None
     # Minimap position, as for kills.
     at: list[float] | None = None
+    # The game position, and every living player's spot at that moment.
+    pos: list[float] | None = None
+    spots: list[Spot] | None = None
 
 
 class Kill(Model):
@@ -378,6 +392,9 @@ class Kill(Model):
     # Where each of them stood on the minimap, as [x, y] from 0 at the top left to 1.
     killer_at: list[float] | None = None
     victim_at: list[float] | None = None
+    # Where the victim fell, in game units, and every living player's spot at that moment.
+    victim_pos: list[float] | None = None
+    spots: list[Spot] | None = None
 
 
 class RoundPlayer(Model):

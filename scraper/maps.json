@@ -1,0 +1,2340 @@
+{
+ "source": "valorant-api.com",
+ "fetched": "2026-12-01",
+ "maps": [
+  {
+   "name": "Abyss",
+   "uuid": "224b0a95-48b9-f703-1bd8-67aca101a61f",
+   "level": "/Game/Maps/Infinity/Infinity",
+   "sites": "A/B Sites",
+   "projection": {
+    "x_multiplier": 8.1e-05,
+    "y_multiplier": -8.1e-05,
+    "x_add": 0.5,
+    "y_add": 0.5
+   },
+   "floor": {
+    "size": 1024,
+    "bits": "eNrt3cuRqzoUhWFRGjBUCIRCSicDCI1QCIE7Y0ChU3b1PW2DhPEDLQz/GrkQ6HPRmIc2NMYQQgghr6fy3nf4m8X6+0wnX+w/+FL/sg30+Pj4+Pj4G/rT/O/ffjl8fHx8fHz87/Pzm86f8i9p8PGP69fzWfDx8fHx8Tf3Y+M/+Pj4+Pj4h/EDwcfHx9+LPws+Pj4+Pj4+Pj4+Pv6H/IfBx8fHx8fHx8f/Xr/9mVDh4+Pj4+Nv7zt8/JV+az5ff3/Gb8R+LfaN1h/F/iD2e7Hfif1W7Ddivxb7RuuPYn8Q+73Y78R+K/YbsV+LffNp3136XO2PYn8Q+73Y707uN2K/FvtG649if4j6eWzW1bveNX4v9rsj+j8f7Aq/xb9vjlew8PHx8fHx8fHx8fHxj+X75TohPv5L/iT5PY+f1Hde7Wu3P7GfiX9/hda34v1PpfWLpPvfB8HHx8fHx/+Qb3J8fHx8fHx8fPwE/u8brJ3Ev5kTX+BX+Ev+EBj8xcfHx8fHx8fHx8fHx/9uf3lpfHyxv3Yk0Yl9i4+Pj4+Pj4+v8sfH8+Lj4+Pj45/ar6ctGT4+Pj4+/i78nzT4+Pj4+Pj4L/hZ4ErzK/0q2Ac+Pj4+Pj6+0PdqP4Lg4+Pj4+Pj43/Kv3STL5Xz8b/W/0mOj7/gLwcfH3//fha9ez2Nb8V+Hh3BSeM7sV+I/TL6s0jj/07uzuhnoRtwNf6o8G18v5zEvz2HawT+7QPUncAvbqb3Ar+8bRD4ldi/a2iS+/fNbXL/fvykT+7fX8INyf37V3H75H6xfGa2uV/6+ApI4Vdi32v9TOy7aVOHn9Ivpk1DWr/0CxtgAr96cGzY2p+3NSn9QGOX0rd+u+C/5nfB/cJ5/EHsj/j4+GuEHB8f/3T+tFCBj4+Pfxzf6fxB7Pdiv3vsTwtF+B/06/T+7aCrrX97vY56XfcGzWS4Mplf+OtAXK3yr69qtt4I/Pyy0u11zfcKPxB8fHx8fPyAP9xWdfG/1rc+8jz7Sfx8TiT13R78Gj+Vvyo9Pj4+Pj4+Pj5+Uj88/h58/xI+Pj4+Pj4+Pv5OffPq4z34+Pj4+Pj78UMIvtYPEfj4+Pj4+Pj4e/GHwPQr0E97wMfHx8fHxz+NXy745mHe9yPN+G++/xgfHx8fP4nfiP1W7Hdivxf7g9gfxb5X+7XYb8R+K/Y7sd+L/UHsj2I/Enz8J/1r8Df2/fJfGR8fHx8fHx8fHx8fHx9/v/5lENIJ/WbWOz4+/r78+4Xxj+4XkRodPj4+Pj4+Pv4W/qx5vnDUX3EPOv77fv2G//DqZoXfnNxvxX53cr8X+8PJfY+v9Wux35zcb8V+d3K/F/uD2A9B+Pj4+Pj4X+hPTikKfPxn/EzsW7Gfi30n9guxX4r9Sux7rZ+JfSv2c7HvxH4h9kuxX4l9L/AjwcfHx8fHx8fHx8fHX+eX68e/N/Erse+1fib2rdjPxb4T+4XYL8V+Jfa91s/EvhX7udh3Yr8Q+6XYr2T+C/V/fHx8fPyz+ePlQBlb+Ax+KV7/+Pj4+Pj4+Pj4Sfx//4EDHx8fHx//tH6wYoX/nX6ffac/LxsLfKP2K7Ffiv1C7Duxn6fyfdi3Yj/byI9k5hu1X4n9UuwXYt+J/Vzsv/P8a+AY/rSfiX2j9iuxX4r9Quy7k/tW7Gdi35zdL8S+E/u52LdiPxP7Ru2/GXx8fHx8fHx8/EfBx8fHx8c/st+F64zJ/CZcZ8THx8fHxz+4X80+4af0//zMgo+Pj4+Pj4+Pj4+f3h/N54OPj4+Pj4+Pj4+Pj4+Pj49/dN+o/fKh/9+mvltff97Et2LfqP0y6mf/bkTc0ndi34p9o/YrfPw9+tNZ8PHxD+cTQggh5FP5C4Aw3z4="
+   },
+   "callouts": [
+    {
+     "name": "Bridge",
+     "region": "A",
+     "x": 5700,
+     "y": -375,
+     "z": 900
+    },
+    {
+     "name": "Link",
+     "region": "A",
+     "x": 2800,
+     "y": -2450,
+     "z": 1075
+    },
+    {
+     "name": "Lobby",
+     "region": "A",
+     "x": 3250,
+     "y": 3400,
+     "z": 975
+    },
+    {
+     "name": "Main",
+     "region": "A",
+     "x": 3800,
+     "y": 1650,
+     "z": 975
+    },
+    {
+     "name": "Site",
+     "region": "A",
+     "x": 4300,
+     "y": -200,
+     "z": 800
+    },
+    {
+     "name": "Spawn",
+     "region": "Attacker Side",
+     "x": 950,
+     "y": 4950,
+     "z": 850
+    },
+    {
+     "name": "Tower",
+     "region": "A",
+     "x": 3025,
+     "y": -125,
+     "z": 1350
+    },
+    {
+     "name": "Bend",
+     "region": "Mid",
+     "x": -1700,
+     "y": 1075,
+     "z": 950
+    },
+    {
+     "name": "Link",
+     "region": "B",
+     "x": -2000,
+     "y": -2350,
+     "z": 925
+    },
+    {
+     "name": "Lobby",
+     "region": "B",
+     "x": -3650,
+     "y": 4025,
+     "z": 400
+    },
+    {
+     "name": "Main",
+     "region": "B",
+     "x": -4450,
+     "y": 1525,
+     "z": 525
+    },
+    {
+     "name": "Nest",
+     "region": "B",
+     "x": -4975,
+     "y": 2150,
+     "z": 900
+    },
+    {
+     "name": "Bottom",
+     "region": "Mid",
+     "x": -400,
+     "y": 575,
+     "z": 975
+    },
+    {
+     "name": "Site",
+     "region": "B",
+     "x": -4425,
+     "y": -1175,
+     "z": 700
+    },
+    {
+     "name": "Catwalk",
+     "region": "Mid",
+     "x": 600,
+     "y": 525,
+     "z": 1300
+    },
+    {
+     "name": "Danger",
+     "region": "B",
+     "x": -5850,
+     "y": 700,
+     "z": 625
+    },
+    {
+     "name": "Spawn",
+     "region": "Defender Side",
+     "x": 950,
+     "y": -5275,
+     "z": 1125
+    },
+    {
+     "name": "Library",
+     "region": "Mid",
+     "x": -325,
+     "y": -600,
+     "z": 975
+    },
+    {
+     "name": "Secret",
+     "region": "A",
+     "x": 3775,
+     "y": -3850,
+     "z": 1025
+    },
+    {
+     "name": "Security",
+     "region": "A",
+     "x": 4900,
+     "y": -2975,
+     "z": 950
+    },
+    {
+     "name": "Top",
+     "region": "Mid",
+     "x": 775,
+     "y": -2375,
+     "z": 1075
+    },
+    {
+     "name": "Tower",
+     "region": "B",
+     "x": -3925,
+     "y": -2500,
+     "z": 1100
+    },
+    {
+     "name": "Vent",
+     "region": "A",
+     "x": 1700,
+     "y": -325,
+     "z": 1325
+    }
+   ]
+  },
+  {
+   "name": "Ascent",
+   "uuid": "7eaecc1b-4337-bbf6-6ab9-04b8f06b3319",
+   "level": "/Game/Maps/Ascent/Ascent",
+   "sites": "A/B Sites",
+   "projection": {
+    "x_multiplier": 7e-05,
+    "y_multiplier": -7e-05,
+    "x_add": 0.813895,
+    "y_add": 0.573242
+   },
+   "floor": {
+    "size": 1024,
+    "bits": "eNrt3U1yoloYgGFTDBy6BJfi0qSqF3bZSazqBVyGDGzOvXZ3TFRUIsIn8LyjlIk8sUqi5ye4WEiSJEmSJEmSpBdqnQ7x+Xw+n8/n8/l8Pp/PH7e/Tdcq+Hw+n8/nz9YvFnw+n8/n8/n8Ofnef/P5fD6fzx/K/4zP5/P5fD6fz+fz+Xw+n8+fnm/+cTb+P3w+n8/n8/l8Pp/P5/P5fD6fz+fz+RPz8y838Kfvny+68fk3/OWzF+b5/Ff1F4vs/1vKP1/y+QP72d/bSj6fz+fzQ/wjO4z/B84b/DSIvwz218F+mrf/Fuwvg/1VsL8Z2i8+h5v55+8U5n8c82eM/xbsL4P9daT/df6fz4/0/w32E39wP/H5r+sv+Xw+f17+MT4/4P0nP8L/yed/xz9OplZT9c/L+Pze/ezLPjR+X/7vNvyx+fXlYt7wj/80fie/OD04f97+MT6f/0T/ynCKz+fz+Xw+P9jvb/zB5/PH7xcPzv/x+VP02y4Iv7Z/8VeGz5+tX91Yf+bzx+hfzn8vrip8/iT8bcMZt+fz+Xw+n8/n8+/Nsl8M2Ph8/hj9X+nWOJTP5/P5/Gn6ic/n8/n8efvbywEpn8+fn//hvvP5fP5k/V98Pp/Pj/ZTnH+40N7bg/75VvZH/SzQP2wxWbbzLxasn+EfDrpq51d9+Ic7rdv5ZV/+pp2/68XPj9+95xe9+EXzVaAb/LwXv/z88Kc7/qInP2vn1/34VfN/5LzfP/2f4+8/Tv97ftWPf6X3+6f/wP4u2C+C/TzYX/Bn5Cc+n8/n8/l8Pp8/Uv+k9dl8xobP5/O7+umJ/vsY/SrYv3tVnb79FO3fWC3gN/urkydvFubvg/062E/Rfh7sF8H+Ltgvg/0q2N8H+3Wwn6L9PNgvgv1dsF8G+1Wwvw/262A/Rfv59/zmnSsd/CLY3wX7ZbBf8fl8frv5v1t+Cn78Y/WbX+WvHKl/f3tzavGWX/JD/X2wXwf7Dftlh/WLYH8X7Cd+rJ8H++XM/SrY3wf7Kdovgv1dsF8G+1WwX/P5L+o3HoTP5/P5fP5M/N/Xf7g2WTOIv5mxv7o9XuTz+RP0P8Z//BZ+9cD6I5//gJ+dzh7zv+dfX3UexG/D8/vzq47+quvzr5N/uP/I/byjn3f0i45+Eezvgv0y2K+C/X2wX2fnp3I2qJ+i/R/8ofx103u2Rr99fD6/lX8vPp/P5/P5fD6fz+fPyN+mxB/S/zGY32r+gc/nv5LfRuDzX9e/+TrI5/PD/eJk/yGfz+fz+Xw+n8/n8/l8Pp/P5z91/vNQzefzZ+s/uMLO5/P5fD6fz+fz+Xw+3/zDeOY/+DPz89Of4fMj/T7j8/l8Pp/P5/P5fD6fz+fz+Xw+n8/n8/l8Pp/P5/P5/A69/f2M6GW7T67t0d9H8Ce7y3Z8Pp/P5/P5fD6fz+fz+Xw+n8/n8/l8Pp/PH6svSZIkSZIkSZIkSZIkSZIk6bT/AFzrqKM="
+   },
+   "callouts": [
+    {
+     "name": "Tree",
+     "region": "A",
+     "x": 3980.9,
+     "y": -5938.8,
+     "z": 400.0
+    },
+    {
+     "name": "Lobby",
+     "region": "A",
+     "x": 4489.0,
+     "y": -3014.1,
+     "z": 400
+    },
+    {
+     "name": "Main",
+     "region": "A",
+     "x": 5321.6,
+     "y": -4710.1,
+     "z": 400.0
+    },
+    {
+     "name": "Window",
+     "region": "A",
+     "x": 4023.0,
+     "y": -8180.7,
+     "z": 803.0
+    },
+    {
+     "name": "Site",
+     "region": "A",
+     "x": 6153.6,
+     "y": -6626.2,
+     "z": 500.0
+    },
+    {
+     "name": "Spawn",
+     "region": "Attacker Side",
+     "x": 60,
+     "y": 50,
+     "z": 190
+    },
+    {
+     "name": "Lobby",
+     "region": "B",
+     "x": -1490.6,
+     "y": -1390.0,
+     "z": 200.0
+    },
+    {
+     "name": "Main",
+     "region": "B",
+     "x": -1983.7,
+     "y": -5840.8,
+     "z": 100
+    },
+    {
+     "name": "Boat House",
+     "region": "B",
+     "x": -4484.8,
+     "y": -7763.4,
+     "z": -105.1
+    },
+    {
+     "name": "Bottom",
+     "region": "Mid",
+     "x": 1122.2,
+     "y": -5951.7,
+     "z": 200.0
+    },
+    {
+     "name": "Site",
+     "region": "B",
+     "x": -2344.1,
+     "y": -7548.5,
+     "z": 99.3
+    },
+    {
+     "name": "Catwalk",
+     "region": "Mid",
+     "x": 2315.8,
+     "y": -4127.3,
+     "z": 415.8
+    },
+    {
+     "name": "Cubby",
+     "region": "Mid",
+     "x": 3387.3,
+     "y": -5129.8,
+     "z": 400.0
+    },
+    {
+     "name": "Spawn",
+     "region": "Defender Side",
+     "x": 1995.2,
+     "y": -9744.9,
+     "z": 300.0
+    },
+    {
+     "name": "Garden",
+     "region": "A",
+     "x": 3773.7,
+     "y": -7551.4,
+     "z": 570.4
+    },
+    {
+     "name": "Market",
+     "region": "Mid",
+     "x": 1089.1,
+     "y": -7363.2,
+     "z": 307.0
+    },
+    {
+     "name": "Courtyard",
+     "region": "Mid",
+     "x": 1222.7,
+     "y": -4586.6,
+     "z": 200.1
+    },
+    {
+     "name": "Link",
+     "region": "Mid",
+     "x": -632.1,
+     "y": -4280.3,
+     "z": 200.0
+    },
+    {
+     "name": "Pizza",
+     "region": "Mid",
+     "x": 1801.6,
+     "y": -7262.2,
+     "z": 300.0
+    },
+    {
+     "name": "Rafters",
+     "region": "A",
+     "x": 6129.9,
+     "y": -8210,
+     "z": 806.1
+    },
+    {
+     "name": "Top",
+     "region": "Mid",
+     "x": 2753.9,
+     "y": -2129.6,
+     "z": 400
+    },
+    {
+     "name": "Wine",
+     "region": "A",
+     "x": 7358.7,
+     "y": -4689.3,
+     "z": 300.0
+    }
+   ]
+  },
+  {
+   "name": "Bind",
+   "uuid": "2c9d57ec-4431-9c5e-2939-8f9ef6dd5cba",
+   "level": "/Game/Maps/Duality/Duality",
+   "sites": "A/B Sites",
+   "projection": {
+    "x_multiplier": 5.9e-05,
+    "y_multiplier": -5.9e-05,
+    "x_add": 0.576941,
+    "y_add": 0.967566
+   },
+   "floor": {
+    "size": 1024,
+    "bits": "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"
+   },
+   "callouts": [
+    {
+     "name": "Exit",
+     "region": "A",
+     "x": 7550.4,
+     "y": 5874.5,
+     "z": 200.0
+    },
+    {
+     "name": "Link",
+     "region": "A",
+     "x": 6365.6,
+     "y": -1007.0,
+     "z": 200.1
+    },
+    {
+     "name": "Lobby",
+     "region": "A",
+     "x": 6113.2,
+     "y": 3158.8,
+     "z": 102.3
+    },
+    {
+     "name": "Short",
+     "region": "A",
+     "x": 7983.3,
+     "y": 804.0,
+     "z": 200.0
+    },
+    {
+     "name": "Site",
+     "region": "A",
+     "x": 10747.9,
+     "y": 2664.4,
+     "z": 100.0
+    },
+    {
+     "name": "Teleporter",
+     "region": "A",
+     "x": 9432.3,
+     "y": 489.9,
+     "z": 200.0
+    },
+    {
+     "name": "Spawn",
+     "region": "Attacker Side",
+     "x": 161.6,
+     "y": 77.5,
+     "z": -189.9
+    },
+    {
+     "name": "Exit",
+     "region": "B",
+     "x": 8921.4,
+     "y": -1763.2,
+     "z": 506.0
+    },
+    {
+     "name": "Hall",
+     "region": "B",
+     "x": 12981.9,
+     "y": -4941.8,
+     "z": 300.0
+    },
+    {
+     "name": "Link",
+     "region": "B",
+     "x": 6361.6,
+     "y": -2621.2,
+     "z": 301.0
+    },
+    {
+     "name": "Fountain",
+     "region": "B",
+     "x": 5737.1,
+     "y": -5390.4,
+     "z": 106.6
+    },
+    {
+     "name": "Long",
+     "region": "B",
+     "x": 7666.7,
+     "y": -6512.8,
+     "z": 267.9
+    },
+    {
+     "name": "Short",
+     "region": "B",
+     "x": 7424.1,
+     "y": -3056.5,
+     "z": 361.0
+    },
+    {
+     "name": "Site",
+     "region": "B",
+     "x": 11108.1,
+     "y": -4831.5,
+     "z": 366.9
+    },
+    {
+     "name": "Teleporter",
+     "region": "B",
+     "x": 9027.8,
+     "y": -7223.8,
+     "z": 300.0
+    },
+    {
+     "name": "Window",
+     "region": "B",
+     "x": 8826.8,
+     "y": -4309.4,
+     "z": 500.0
+    },
+    {
+     "name": "Bath",
+     "region": "A",
+     "x": 9106.5,
+     "y": 4449.7,
+     "z": 100.0
+    },
+    {
+     "name": "Cave",
+     "region": "Attacker Side",
+     "x": 3920.4,
+     "y": 256.9,
+     "z": 102.1
+    },
+    {
+     "name": "Cubby",
+     "region": "A",
+     "x": 8605.2,
+     "y": 174.9,
+     "z": 200.0
+    },
+    {
+     "name": "Spawn",
+     "region": "Defender Side",
+     "x": 14641.9,
+     "y": -1017.7,
+     "z": 100.0
+    },
+    {
+     "name": "Elbow",
+     "region": "B",
+     "x": 11212.9,
+     "y": -7095.3,
+     "z": 303.8
+    },
+    {
+     "name": "Garden",
+     "region": "B",
+     "x": 9144.1,
+     "y": -5598.1,
+     "z": 300.0
+    },
+    {
+     "name": "Lamps",
+     "region": "A",
+     "x": 10649.5,
+     "y": 79.9,
+     "z": 204.4
+    },
+    {
+     "name": "Tower",
+     "region": "A",
+     "x": 12872.6,
+     "y": 2556.8,
+     "z": 400.0
+    }
+   ]
+  },
+  {
+   "name": "Breeze",
+   "uuid": "2fb9a4fd-47b8-4e7d-a969-74b4046ebd53",
+   "level": "/Game/Maps/Foxtrot/Foxtrot",
+   "sites": "A/B Sites",
+   "projection": {
+    "x_multiplier": 7e-05,
+    "y_multiplier": -7e-05,
+    "x_add": 0.465123,
+    "y_add": 0.833078
+   },
+   "floor": {
+    "size": 1024,
+    "bits": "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"
+   },
+   "callouts": [
+    {
+     "name": "Hall",
+     "region": "Mid",
+     "x": 4256.6,
+     "y": 2491.0,
+     "z": 212.8
+    },
+    {
+     "name": "Bridge",
+     "region": "A",
+     "x": 8400,
+     "y": 3525,
+     "z": 1100
+    },
+    {
+     "name": "Spawn",
+     "region": "Defender Side",
+     "x": 8900,
+     "y": 3525,
+     "z": 1100
+    },
+    {
+     "name": "Arches",
+     "region": "Defender Side",
+     "x": 9400,
+     "y": -1300,
+     "z": 1100
+    },
+    {
+     "name": "Wood Doors",
+     "region": "Mid",
+     "x": 4825,
+     "y": 2550,
+     "z": 500
+    },
+    {
+     "name": "Pillar",
+     "region": "Mid",
+     "x": 4175,
+     "y": 475,
+     "z": 200
+    },
+    {
+     "name": "Top",
+     "region": "Mid",
+     "x": 6175,
+     "y": 525,
+     "z": 200
+    },
+    {
+     "name": "Nest",
+     "region": "Mid",
+     "x": 8650,
+     "y": 275,
+     "z": 200
+    },
+    {
+     "name": "Window",
+     "region": "B",
+     "x": 2225,
+     "y": -4175,
+     "z": 200
+    },
+    {
+     "name": "Main",
+     "region": "B",
+     "x": 3550,
+     "y": -4450,
+     "z": 200
+    },
+    {
+     "name": "Elbow",
+     "region": "B",
+     "x": 4675,
+     "y": -2900,
+     "z": 200
+    },
+    {
+     "name": "Site",
+     "region": "B",
+     "x": 6450,
+     "y": -5650,
+     "z": 200
+    },
+    {
+     "name": "Tunnel",
+     "region": "B",
+     "x": 6450,
+     "y": -1450,
+     "z": 200
+    },
+    {
+     "name": "Ramp",
+     "region": "A",
+     "x": 7300,
+     "y": 2725,
+     "z": 1100
+    },
+    {
+     "name": "Back",
+     "region": "B",
+     "x": 7550,
+     "y": -5675,
+     "z": 200
+    },
+    {
+     "name": "Wall",
+     "region": "B",
+     "x": 8550,
+     "y": -3000,
+     "z": 200
+    },
+    {
+     "name": "Cannon",
+     "region": "Mid",
+     "x": 2900,
+     "y": -1850,
+     "z": 200
+    },
+    {
+     "name": "Bottom",
+     "region": "Mid",
+     "x": 1575,
+     "y": 475,
+     "z": 200
+    },
+    {
+     "name": "Lobby",
+     "region": "A",
+     "x": -1250,
+     "y": 3400,
+     "z": 200
+    },
+    {
+     "name": "Shop",
+     "region": "A",
+     "x": 2150,
+     "y": 4250,
+     "z": 200
+    },
+    {
+     "name": "Site",
+     "region": "A",
+     "x": 4825,
+     "y": 6325,
+     "z": 200
+    },
+    {
+     "name": "Pyramids",
+     "region": "A",
+     "x": 5200,
+     "y": 5450,
+     "z": 200
+    },
+    {
+     "name": "Spawn",
+     "region": "Attacker Side",
+     "x": -575,
+     "y": -450,
+     "z": 200
+    }
+   ]
+  },
+  {
+   "name": "Corrode",
+   "uuid": "1c18ab1f-420d-0d8b-71d0-77ad3c439115",
+   "level": "/Game/Maps/Rook/Rook",
+   "sites": "A/B Sites",
+   "projection": {
+    "x_multiplier": 7e-05,
+    "y_multiplier": -7e-05,
+    "x_add": 0.526158,
+    "y_add": 0.5
+   },
+   "floor": {
+    "size": 1024,
+    "bits": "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"
+   },
+   "callouts": [
+    {
+     "name": "Crane",
+     "region": "A",
+     "x": 4236.1,
+     "y": -4045.0,
+     "z": 600
+    },
+    {
+     "name": "Elbow",
+     "region": "A",
+     "x": 5583.3,
+     "y": -2074.5,
+     "z": 700
+    },
+    {
+     "name": "Link",
+     "region": "A",
+     "x": 1783.3,
+     "y": -1049.5,
+     "z": 675
+    },
+    {
+     "name": "Lobby",
+     "region": "A",
+     "x": 4333.3,
+     "y": 2600.5,
+     "z": 700
+    },
+    {
+     "name": "Main",
+     "region": "A",
+     "x": 5933.3,
+     "y": 1225.5,
+     "z": 700
+    },
+    {
+     "name": "Pocket",
+     "region": "A",
+     "x": 5583.3,
+     "y": -799.5,
+     "z": 700
+    },
+    {
+     "name": "Site",
+     "region": "A",
+     "x": 3458.3,
+     "y": -1824.5,
+     "z": 700
+    },
+    {
+     "name": "Spawn",
+     "region": "Attacker Side",
+     "x": -25,
+     "y": 5675,
+     "z": 575
+    },
+    {
+     "name": "Yard",
+     "region": "A",
+     "x": 4333.3,
+     "y": -799.5,
+     "z": 700
+    },
+    {
+     "name": "Arch",
+     "region": "B",
+     "x": -3098.6,
+     "y": -4399.5,
+     "z": 600
+    },
+    {
+     "name": "Elbow",
+     "region": "B",
+     "x": -5591.7,
+     "y": -2924.5,
+     "z": 700
+    },
+    {
+     "name": "Link",
+     "region": "B",
+     "x": -1291.7,
+     "y": -1824.5,
+     "z": 700
+    },
+    {
+     "name": "Lobby",
+     "region": "B",
+     "x": -1666.7,
+     "y": 2775.5,
+     "z": 700
+    },
+    {
+     "name": "Main",
+     "region": "B",
+     "x": -2716.7,
+     "y": 750.5,
+     "z": 700
+    },
+    {
+     "name": "Bottom",
+     "region": "Mid",
+     "x": 133.3,
+     "y": 175.5,
+     "z": 700
+    },
+    {
+     "name": "Site",
+     "region": "B",
+     "x": -2716.7,
+     "y": -1174.5,
+     "z": 700
+    },
+    {
+     "name": "Tower",
+     "region": "B",
+     "x": -3516.7,
+     "y": -2924.5,
+     "z": 700
+    },
+    {
+     "name": "Spawn",
+     "region": "Defender Side",
+     "x": 8.3,
+     "y": -5749.5,
+     "z": 700
+    },
+    {
+     "name": "Stairs",
+     "region": "Mid",
+     "x": 133.3,
+     "y": -1474.5,
+     "z": 700
+    },
+    {
+     "name": "Window",
+     "region": "Mid",
+     "x": 133.3,
+     "y": -3099.5,
+     "z": 700
+    },
+    {
+     "name": "Top",
+     "region": "Mid",
+     "x": 133.3,
+     "y": -1824.5,
+     "z": 700
+    }
+   ]
+  },
+  {
+   "name": "Fracture",
+   "uuid": "b529448b-4d60-346e-e89e-00a4c527a405",
+   "level": "/Game/Maps/Canyon/Canyon",
+   "sites": "A/B Sites",
+   "projection": {
+    "x_multiplier": 7.8e-05,
+    "y_multiplier": -7.8e-05,
+    "x_add": 0.556952,
+    "y_add": 1.155886
+   },
+   "floor": {
+    "size": 1024,
+    "bits": "eNrt3V2S4ygWBWAITYTemiWwFC1NTMzGWApL4K15IGCmqyerbUuW+LnoOFP3PFZm6XPZHCQhySUEh8PhcDgcDofD4XA4HA6Hw+FwOBwOh8PhcDgcDucW8WA/H8WC/fFvjjz043B/OvTzcH8+9s1oX2XsANQZOwCXjH0BK9g/4XNA1v9/SdD6D/8AZrCvwL4+9SO0/qN3ASvYP+eH7gJkge+g9R9bgRnsqyI/Aus/dgguuTAeVv+hu+FcHIuq/8gXMFX4I4bAXONHVP3HjUFd5dPvCZZcHQ+p/6A3oYGnfANkix9A9R9wPDaDfQX2dZNvkPUn9dcm30LrTzgByTbfY+tPNwG11Z/uOKCt/nQrMm31p5uAlkbfQOtP5zfyVBOQbPUdtP5kE9Dc6gdo/ckmoNb6U01AC9hvrT/VBNjME01A7b4F+w7se7AfwH68uZ/YZ5999tlnn3322WefffbZZ599Wt9tF+x+ou/fLUvexDdgX2D9BPYj2A9g34N9B/Yt2DdgX2D9BPZjiS9p7z95c0UD4nuw78C+BfsG7Ausn8B+BPsB7Huw78C+BfsG7Ausn8B+BPuhyvfkvgf7DuzbMn8d5ZsyP4/yRZUfqP0E9iPYD3V+Zp/9G/qSffY/wTdD/bdh/0N8C/Y9+z/bn379kYX5Eu57qC/Q/urAvsX6y6EfxvsG62u0L478ONxXt/K3BzX/OvSHPH+3PajZ/Mn6k30H9j3YD2A/3tx/WgT9Y9cf+/wr2jffx7cjfH/qr0Ofv727H27uR7CfrvZf1/rK/fAjfQP2bbEfh/ju0/1MfALw4nuwH8B+BPu5ePzd3jdDfPNtfHtz393c9+xD/cA+1I+39DP5AQj738nX4PGnPsYPt/Qn8P4P7cub+wJ8/C3A5z9i8Pnnx/vL0PWnc1+DfUX6/G+7j/r8Z+zxB9yfwL6kngCb/QzxRSbeA7X7CezTzIG1/kJ8ClLr63c3LJVHv/+moTq/cQ1u6fHV4Q07DW95pT8f3rBTlEzltxVAdvlT7i3A1OXL4zvWCjJ3+SL3DkAF9jWdH4nrX+sn4vqX+Lr3A8h9vur0JdifKP1AW/8Sf8p9M6Dq9GWnrzt90ekvpL4lrX+Rv/YVIPf6S1cBZLevu/YAE62fSetf5KvcMwAU2NdgfyH2A2X9i3yZewZg7vZFjy/JfUtY/xbfUdR/O40d+EtHARSBrzsKoAl8lduPwRcCfz54bKux/lX+lNsHQMb6ksKXuXkAThT+6WND9Xv/On9tnoHVCN9017/SX5r3AAuJr5v9lcRXzX7G+pJ9Cl+CfYH2n9vEPvudp1638DPWl2B/Avvq5r7+Wf5Su//L7CN9+XG+/2cIX+BPYH8G+4p99tlnn3322Wcf4P+bffbZf7pwqG7uy0ffg/zttVSMn8D+P9cyQX7+0b55Woj7SN+CfQ/2I9jPaN+CfX/gqwv8w6B9A/Yt2Hdg34P9APYj2E9gP6N9A/Yt2Hdg34P9APYj2E9gP6N9A/Yt2Hdg34P9UONPu4Ony49gP4H9jPYN2Ldg34F9D/YD2I9gP4H9jPbN1l/2T5HrfHfybO7LPxfmO7DvP8MXD/d/sv+d/K/Bwz777LPf5q/N+x8aPxf4f7+C9Obi0bf25c396eb+XO7vnD6x3+srsK9v7i/9/ua87qP8v7Zjp4/x3e9B7192//f2/evm2Gf/Rv77C2T7/tG6Gtb37N/aN2BfYP0E9iPYD2Dfg31X6pddHqn2Ldg3YF9g/QT2I9gPYN+DfQf2Ldg3r5u/2Bcf4Guwv+D8tNmnAvyM9SXYn8D+DPYV2NdgfwH7K9jPWF+C/Qnsz2BfgX0N9hewv4L9jPUl2J/A/gz2FdjXBX7JJlv9BernzYLa1X7G+hLsT1g/zue+GugHVeAXL+TU+16f+3qg75Zzfxno2/XcXwf6Jp/7eaAvz/1ppD+d+/NAf1v/ra8G+tv6b3090N/Wf+svI/3l3F8H+tv6b/zS56SafLO/Hfu1KukrZtIW/+Eft/n+m//780h/OvfVQP+x/uaNnwf6j/UXAP+h/gnhP+z94xtfjvQf6h/e+NNI32yG/8afR/py+9dffTXQT0830+/7eqC/U/+Nnwf6O/W/1N+p/6svR/o79X/1p5H+Tv1f/Xmkv1P/V1+N9Hfq/+ovA/29+r/660B/r/5X+nv1p/fXqvqT+2mtqv81vn19lDEM8+OBv1P/It9vbhp474f3/l79r/T36k/u+/e+2ql/ub90+NtV4HpfE/qpwVeEfmzw5zLflvihwZ/KfFPi+3F+0fKJa/AloW8bfEHomxZ/pfMF1k9N/kLmxyZfl/ihxA9NvirxfYnvm/z5yP/6cdHyqWvypxLflvgW7JsmX5b4psQXTb4o8UuuXqUSf+fLDKj8CPZDo78Q+b7R10S+A/u20VfnfijxTaM/n/u+xBc9vn/3HYDFfgL7cYz/8mVJhfUH+B7sO7Bvwb4B+wLrJ7AfwX4A+x7sO7Bvwb4B+wLrJ7AfwX4A+x7sO7Bvr/Hd04ux+l39L/cF1k+tvnwzfiv92OufvoBjP4B9D/bdsf9+P1HmLy/Oxrel/utvEvmm2HdDfFHs+xF+KvfDCD+W+3GEH8r9NML35X5G+4bQ//p5jW8H+KLCd2Dfg/0A9iPYT2A/o30D9i3Yd2Dfg/0A9iPYT2A/o30D9i3Yd2Dfg/0A9iPYT9W+JvVzta9ofXOlv7N+aMG+A/se7AewH2t9SesnsJ+r1/+IfQP2Ldh3YN+D/UDju8t8vev7y3wF9mewP+364eZ+vMx/uUx3uS92/XS5n583VuFn9r+zr3d9U+4vYF/3+WrXt+W+ovFNqz/T+Dv/e1KZP4F9CfYF2l+7fLnrhwp/6fJFt6/7/HXPjxW+IvFDsz/3+cvjBNjiTwP8VOHLPl/3+mKAn2v83Quxxb7q9pcBvqnwNYlvmn01wLcV/tzlTw+/p3KLP3X5stuXXb7Y9V2FL8h83eavXf7DDvD9bdeH/kLky0Zfd/nL76l7en/b+6Gvunz9W1SN/kzhx6dxHGv8qctX3b6k8J+/6T/V+ILGn5v9tcf/+vSeh3GVv5D4S7Ove/yv3zTrwWNPx76i8P+Tm/25x/8avX8ePndy6E9d/lry3MuTf/xGkvjuOn8B+/kTff99/bINnfjhOl9V+2a8H2vmn4t96cb76Tpfljx3++grT+qLb+eHC3xT5J9//26r7w/8jPU12F9+mK8qDgD++HXAhPMPj3wpfX8ff6o5ABjgy0/0I5HvGt9/Kt82jr9M5JvzjSwj/YKNrGV/cdo5PDv1U+Pwo/Jj4/A78XOpH5o/Q0PiF9Rfj/Rd6/DbFrfJL6h/6Ts37fx07q+/HOq3TyEkfmoefjR+bP74T3xX5od2P1D4vnn4nfihzHdg37b7v6ujOnxD4R+8O3N3/Yf6icLX7X6k8HO7H8C+7/FNv+/Avu3xfb9vwL4g8GW7n8B+pPBVux/Avu/yQ7fvwL4F+6bLj92+oPB1s5/6/NTrxz4/H63OlPgB7HsSf232XadvOn1L4udm33T6ttMXFL5s9lOv7/r8shXkg6UQ/376LfHDdb7b24IH+w7s214/HCzPFPgG7IteP3b5CezHbj93+QHse7DvwL7t902Pb0h82eyLft92+InGn1r9CPYDge/eH2Cc+h7sOwL//ODqvW/BvgH7AusnsB/BfsD4fWGfffbZZ5999tlnn3322Wefffbv7ae9pdDQt97IPvsn688K6Vus/9caKtKPYN+DfQf2Ddb/tYR/7HfdbXLmB7Dvwb4F++LefgD7Hub/fekS4D8F7YuP8B/CPvvss88+++yzzz777LPPPvvss88+++yzzz777LN/L9+CfYH1I9j3YN+CfYH1I9j3YN+CfYH1I8R34tKwj/U5HA6Hw+FwOBwOh8PhcDgcDofD4XA4HA6Hw+FwOBwOB53/Av+pyUM="
+   },
+   "callouts": [
+    {
+     "name": "Bridge",
+     "region": "Attacker Side",
+     "x": 13204,
+     "y": -756,
+     "z": 253
+    },
+    {
+     "name": "Bench",
+     "region": "B",
+     "x": 11473,
+     "y": -2897,
+     "z": 400
+    },
+    {
+     "name": "Arcade",
+     "region": "B",
+     "x": 10181,
+     "y": -4179,
+     "z": 500
+    },
+    {
+     "name": "Tower",
+     "region": "B",
+     "x": 9155,
+     "y": -5601,
+     "z": 1000
+    },
+    {
+     "name": "Site",
+     "region": "B",
+     "x": 8178,
+     "y": -5942,
+     "z": 747
+    },
+    {
+     "name": "Generator",
+     "region": "B",
+     "x": 8362,
+     "y": -3380,
+     "z": 550
+    },
+    {
+     "name": "Link",
+     "region": "B",
+     "x": 9198,
+     "y": -2741,
+     "z": 650
+    },
+    {
+     "name": "Canteen",
+     "region": "B",
+     "x": 7111,
+     "y": -3138,
+     "z": 547
+    },
+    {
+     "name": "Link",
+     "region": "A",
+     "x": 8578,
+     "y": 1302,
+     "z": 650
+    },
+    {
+     "name": "Spawn",
+     "region": "Defender Side",
+     "x": 9156,
+     "y": -677,
+     "z": 650
+    },
+    {
+     "name": "Main",
+     "region": "B",
+     "x": 5967,
+     "y": -5343,
+     "z": 425
+    },
+    {
+     "name": "Tree",
+     "region": "B",
+     "x": 4965,
+     "y": -4109,
+     "z": 300
+    },
+    {
+     "name": "Tunnel",
+     "region": "B",
+     "x": 7402,
+     "y": -4058,
+     "z": 109
+    },
+    {
+     "name": "Hall",
+     "region": "A",
+     "x": 5063.5,
+     "y": 2057.7,
+     "z": 600.0
+    },
+    {
+     "name": "Door",
+     "region": "A",
+     "x": 5807.9,
+     "y": 1940.5,
+     "z": 602.0
+    },
+    {
+     "name": "Rope",
+     "region": "A",
+     "x": 6638.8,
+     "y": 1052.6,
+     "z": 493.1
+    },
+    {
+     "name": "Main",
+     "region": "A",
+     "x": 5878.8,
+     "y": 3451.0,
+     "z": 550.0
+    },
+    {
+     "name": "Site",
+     "region": "A",
+     "x": 8125.8,
+     "y": 3373.8,
+     "z": 550.0
+    },
+    {
+     "name": "Drop",
+     "region": "A",
+     "x": 9306.8,
+     "y": 2826.2,
+     "z": 850.0
+    },
+    {
+     "name": "Dish",
+     "region": "A",
+     "x": 11296.7,
+     "y": 1391.7,
+     "z": 622.6
+    },
+    {
+     "name": "Gate",
+     "region": "A",
+     "x": 12962,
+     "y": 1565,
+     "z": 450
+    },
+    {
+     "name": "Spawn",
+     "region": "Attacker Side",
+     "x": 4345.6,
+     "y": -948.5,
+     "z": 307.2
+    }
+   ]
+  },
+  {
+   "name": "Haven",
+   "uuid": "2bee0dc9-4ffe-519b-1cbd-7fbe763a6047",
+   "level": "/Game/Maps/Triad/Triad",
+   "sites": "A/B/C Sites",
+   "projection": {
+    "x_multiplier": 7.5e-05,
+    "y_multiplier": -7.5e-05,
+    "x_add": 1.09345,
+    "y_add": 0.642728
+   },
+   "floor": {
+    "size": 1024,
+    "bits": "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"
+   },
+   "callouts": [
+    {
+     "name": "Garden",
+     "region": "A",
+     "x": 3100.3,
+     "y": -4683.6,
+     "z": 300.0
+    },
+    {
+     "name": "Link",
+     "region": "A",
+     "x": 4244.4,
+     "y": -10715.7,
+     "z": 300.0
+    },
+    {
+     "name": "Lobby",
+     "region": "A",
+     "x": 3438.5,
+     "y": -6260.4,
+     "z": 300.0
+    },
+    {
+     "name": "Long",
+     "region": "A",
+     "x": 6209.7,
+     "y": -6901.1,
+     "z": 100
+    },
+    {
+     "name": "Sewer",
+     "region": "A",
+     "x": 3452.9,
+     "y": -7915.7,
+     "z": 0.0
+    },
+    {
+     "name": "Site",
+     "region": "A",
+     "x": 6309.3,
+     "y": -9225.7,
+     "z": 300
+    },
+    {
+     "name": "Spawn",
+     "region": "Attacker Side",
+     "x": 1741.8,
+     "y": -2642.8,
+     "z": 278.3
+    },
+    {
+     "name": "Back",
+     "region": "B",
+     "x": 1966.2,
+     "y": -10664.8,
+     "z": 300.0
+    },
+    {
+     "name": "Site",
+     "region": "B",
+     "x": 1884.7,
+     "y": -9231.3,
+     "z": 700.1
+    },
+    {
+     "name": "Link",
+     "region": "C",
+     "x": -87.8,
+     "y": -10004.4,
+     "z": 300.0
+    },
+    {
+     "name": "Lobby",
+     "region": "C",
+     "x": -1642.2,
+     "y": -5720.3,
+     "z": 100.9
+    },
+    {
+     "name": "Long",
+     "region": "C",
+     "x": -3356.8,
+     "y": -5990.9,
+     "z": 100.0
+    },
+    {
+     "name": "Garage",
+     "region": "C",
+     "x": 180.1,
+     "y": -7999.6,
+     "z": 100.0
+    },
+    {
+     "name": "Window",
+     "region": "C",
+     "x": -10.1,
+     "y": -8993.2,
+     "z": 300
+    },
+    {
+     "name": "Site",
+     "region": "C",
+     "x": -2378.1,
+     "y": -9010.6,
+     "z": 200.0
+    },
+    {
+     "name": "Cubby",
+     "region": "C",
+     "x": -2119.8,
+     "y": -6561.6,
+     "z": 200.0
+    },
+    {
+     "name": "Spawn",
+     "region": "Defender Side",
+     "x": 2946.3,
+     "y": -12714.7,
+     "z": 300.0
+    },
+    {
+     "name": "Doors",
+     "region": "Mid",
+     "x": 151.1,
+     "y": -6262.9,
+     "z": 95.4
+    },
+    {
+     "name": "Courtyard",
+     "region": "Mid",
+     "x": 1822.1,
+     "y": -6712.7,
+     "z": 94.9
+    },
+    {
+     "name": "Window",
+     "region": "Mid",
+     "x": 1950.2,
+     "y": -5567.9,
+     "z": 300.0
+    },
+    {
+     "name": "Tower",
+     "region": "A",
+     "x": 6721.4,
+     "y": -10472.5,
+     "z": 900.0
+    }
+   ]
+  },
+  {
+   "name": "Icebox",
+   "uuid": "e2ad5c54-4114-a870-9641-8ea21279579a",
+   "level": "/Game/Maps/Port/Port",
+   "sites": "A/B Sites",
+   "projection": {
+    "x_multiplier": 7.2e-05,
+    "y_multiplier": -7.2e-05,
+    "x_add": 0.460214,
+    "y_add": 0.304687
+   },
+   "floor": {
+    "size": 1024,
+    "bits": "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"
+   },
+   "callouts": [
+    {
+     "name": "Garage",
+     "region": "B",
+     "x": -1250,
+     "y": -1425,
+     "z": 100.0
+    },
+    {
+     "name": "Belt",
+     "region": "A",
+     "x": -7200,
+     "y": -850,
+     "z": 100
+    },
+    {
+     "name": "Nest",
+     "region": "A",
+     "x": -6650,
+     "y": 900,
+     "z": 1675
+    },
+    {
+     "name": "Pipes",
+     "region": "A",
+     "x": -6150,
+     "y": 450,
+     "z": 100
+    },
+    {
+     "name": "Rafters",
+     "region": "A",
+     "x": -6450,
+     "y": 4250,
+     "z": 500
+    },
+    {
+     "name": "Screen",
+     "region": "A",
+     "x": -5100,
+     "y": 3325,
+     "z": 100
+    },
+    {
+     "name": "Site",
+     "region": "A",
+     "x": -6400,
+     "y": 3200,
+     "z": 200
+    },
+    {
+     "name": "Spawn",
+     "region": "Attacker Side",
+     "x": -3925,
+     "y": -4450,
+     "z": 600.0
+    },
+    {
+     "name": "Yellow",
+     "region": "B",
+     "x": 2050,
+     "y": -25,
+     "z": 100
+    },
+    {
+     "name": "Back",
+     "region": "B",
+     "x": 251,
+     "y": 4269,
+     "z": 100
+    },
+    {
+     "name": "Cubby",
+     "region": "B",
+     "x": 1050,
+     "y": -975,
+     "z": 100.0
+    },
+    {
+     "name": "Green",
+     "region": "B",
+     "x": -450,
+     "y": -700,
+     "z": 100
+    },
+    {
+     "name": "Hall",
+     "region": "B",
+     "x": 300,
+     "y": 3050,
+     "z": 500
+    },
+    {
+     "name": "Hut",
+     "region": "B",
+     "x": -1425,
+     "y": 4400,
+     "z": 450.0
+    },
+    {
+     "name": "Kitchen",
+     "region": "B",
+     "x": -2221.4,
+     "y": 3403.6,
+     "z": 479.4
+    },
+    {
+     "name": "Orange",
+     "region": "B",
+     "x": -632,
+     "y": 1700,
+     "z": 100
+    },
+    {
+     "name": "Site",
+     "region": "B",
+     "x": 1725,
+     "y": 2575,
+     "z": 100.0
+    },
+    {
+     "name": "Snowman",
+     "region": "B",
+     "x": 2250,
+     "y": 3960.3,
+     "z": 100.0
+    },
+    {
+     "name": "Snow Pile",
+     "region": "B",
+     "x": -1775,
+     "y": 2500,
+     "z": 100
+    },
+    {
+     "name": "Tube",
+     "region": "B",
+     "x": -2300,
+     "y": 1275,
+     "z": 462.5
+    },
+    {
+     "name": "Spawn",
+     "region": "Defender Side",
+     "x": -3750,
+     "y": 7075,
+     "z": 329.5
+    },
+    {
+     "name": "Blue",
+     "region": "Mid",
+     "x": -2825,
+     "y": 975,
+     "z": 100
+    },
+    {
+     "name": "Boiler",
+     "region": "Mid",
+     "x": -3375,
+     "y": 2925,
+     "z": 270.8
+    },
+    {
+     "name": "Pallet",
+     "region": "Mid",
+     "x": -4450,
+     "y": 1775,
+     "z": 100
+    },
+    {
+     "name": "Fence",
+     "region": "B",
+     "x": 363,
+     "y": 3595,
+     "z": 72
+    }
+   ]
+  },
+  {
+   "name": "Lotus",
+   "uuid": "2fe4ed3a-450a-948b-6d6b-e89a78e680a9",
+   "level": "/Game/Maps/Jam/Jam",
+   "sites": "A/B/C Sites",
+   "projection": {
+    "x_multiplier": 7.2e-05,
+    "y_multiplier": -7.2e-05,
+    "x_add": 0.454789,
+    "y_add": 0.917752
+   },
+   "floor": {
+    "size": 1024,
+    "bits": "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"
+   },
+   "callouts": [
+    {
+     "name": "Top",
+     "region": "A",
+     "x": 9260.3,
+     "y": 5045.6,
+     "z": 80.4
+    },
+    {
+     "name": "Drop",
+     "region": "A",
+     "x": 9516.4,
+     "y": 6092.9,
+     "z": 232.6
+    },
+    {
+     "name": "Site",
+     "region": "A",
+     "x": 7735.5,
+     "y": 5557.3,
+     "z": 232.6
+    },
+    {
+     "name": "Hut",
+     "region": "A",
+     "x": 7917.5,
+     "y": 5557.3,
+     "z": 232.6
+    },
+    {
+     "name": "Tree",
+     "region": "A",
+     "x": 6149.5,
+     "y": 5557.3,
+     "z": 232.6
+    },
+    {
+     "name": "Door",
+     "region": "A",
+     "x": 5608.8,
+     "y": 5203.9,
+     "z": 232.6
+    },
+    {
+     "name": "Main",
+     "region": "A",
+     "x": 5288.3,
+     "y": 4159.8,
+     "z": 232.6
+    },
+    {
+     "name": "Rubble",
+     "region": "A",
+     "x": 4401.1,
+     "y": 4918.2,
+     "z": 232.7
+    },
+    {
+     "name": "Root",
+     "region": "A",
+     "x": 4401.1,
+     "y": 3294.2,
+     "z": 232.7
+    },
+    {
+     "name": "Lobby",
+     "region": "A",
+     "x": 2686.0,
+     "y": 2927.2,
+     "z": 232.7
+    },
+    {
+     "name": "Lobby",
+     "region": "C",
+     "x": 1403.6,
+     "y": -1576.6,
+     "z": 100.2
+    },
+    {
+     "name": "Pillars",
+     "region": "B",
+     "x": 3565.4,
+     "y": 668.2,
+     "z": 167.2
+    },
+    {
+     "name": "Main",
+     "region": "B",
+     "x": 4876.8,
+     "y": -47.9,
+     "z": 167.2
+    },
+    {
+     "name": "Door",
+     "region": "C",
+     "x": 4818.7,
+     "y": -1752.8,
+     "z": 232.6
+    },
+    {
+     "name": "Site",
+     "region": "B",
+     "x": 6368.0,
+     "y": 668.2,
+     "z": 167.2
+    },
+    {
+     "name": "Link",
+     "region": "A",
+     "x": 6011.1,
+     "y": 2087.7,
+     "z": 167.2
+    },
+    {
+     "name": "Upper",
+     "region": "B",
+     "x": 7682.9,
+     "y": 1517.4,
+     "z": 167.2
+    },
+    {
+     "name": "Waterfall",
+     "region": "C",
+     "x": 6719.8,
+     "y": -1994.3,
+     "z": 71.6
+    },
+    {
+     "name": "Link",
+     "region": "C",
+     "x": 7504.1,
+     "y": -1377.9,
+     "z": 71.6
+    },
+    {
+     "name": "Stairs",
+     "region": "A",
+     "x": 8257.9,
+     "y": 3860.9,
+     "z": 232.6
+    },
+    {
+     "name": "Mound",
+     "region": "C",
+     "x": 3863.7,
+     "y": -1576.6,
+     "z": 125.1
+    },
+    {
+     "name": "Main",
+     "region": "C",
+     "x": 5311.3,
+     "y": -3148.2,
+     "z": 74.6
+    },
+    {
+     "name": "Bend",
+     "region": "C",
+     "x": 5657.5,
+     "y": -5281.4,
+     "z": 80.4
+    },
+    {
+     "name": "Site",
+     "region": "C",
+     "x": 6676.7,
+     "y": -4265.9,
+     "z": 80.4
+    },
+    {
+     "name": "Hall",
+     "region": "C",
+     "x": 7902.1,
+     "y": -4265.9,
+     "z": 80.4
+    },
+    {
+     "name": "Gravel",
+     "region": "C",
+     "x": 8936.9,
+     "y": -1752.3,
+     "z": 80.4
+    },
+    {
+     "name": "Spawn",
+     "region": "Defender Side",
+     "x": 9686.8,
+     "y": 1697.8,
+     "z": 80.4
+    },
+    {
+     "name": "Spawn",
+     "region": "Attacker Side",
+     "x": 1401.3,
+     "y": 777.3,
+     "z": 232.6
+    }
+   ]
+  },
+  {
+   "name": "Pearl",
+   "uuid": "fd267378-4d1d-484f-ff52-77821ed10dc2",
+   "level": "/Game/Maps/Pitt/Pitt",
+   "sites": "A/B Sites",
+   "projection": {
+    "x_multiplier": 7.8e-05,
+    "y_multiplier": -7.8e-05,
+    "x_add": 0.480469,
+    "y_add": 0.916016
+   },
+   "floor": {
+    "size": 1024,
+    "bits": "eNrt3c2VqzoWhmFpMWBICKTQGZBWz9CNpFNRBp0CGbSG6rVYUnfd81O2+RVIequO9x6Wy3qqbPaHQBgrJSUlJSUlJSUlJSUlJSUlJSUldVhdjI70hxg9yOv4/zKc33/43BvQjR9+ILc+9A346U/g1v9RWAfEn0V2H7gBNL98i25+WAL0v3yPbv4xzuzmDzWA/vQNuvlDDdB++hPaflAD9p++Zzd/pgEf/AD78Q19/egDAdQ8+haNH94HArB79IEA7B99/37+ENkAjl/JD2/ux7fz9dfyzbv5zbNvxQd3/8AEoHv2nfjiv7FffQLYiy+++OKLL7744osvPudvlIf9GfYD7EfaN7BvYX+CfQf7HvZn2A+wH2nfwL6F/Qn2Hex72J9hP8B+pH0D+xb2J9h3sO9hf4b9APuR9g3sW9ifYN/Bvof9GfYD4fuHFUrIb4oGQIJvGV8XDYBjXxUNgATfw/4M+wH2I+T3JQPghN+VDIAUf4J9x/hNyQA44euSAZDiB8YvGgBJvoF9C/sT7DvGL/kB0SR/hv0A+5H2Dexb2J9g38G+h/0Z9kMpfxp/cP2+H2nfwL6F/Qn2Hex72J9hP8B+pH0D+xb2J8DvCq4CnPHbgqsAZ/ym4CrAGV8XXAXY9vvPl7vgMuCmP/Wf3FguADZ98+AP5QJgyw/qwS8YAC/+4hFVOACOfFM4AI58WzgAjvypcAAc+S5/AMQU3+cPgNXF9S1/zh4AOskP2QOgS/KzB0AX0/zcAZDq5w6APtHPHQAx0c8cAF2qnzkA+lQ/bwDomOrnDYA22c8bAEO6nzMAdEz3cwZAd8HPGQDjVT9PAHTx6uufJwD6K77JFwDxiq+yBUB7xQ8qWwDEK/68/Nt95uY/sf/JEQDdJd8t//iQufmP5x85AmD/4tb9+VeOALjoTyt7LlvRdypPALQXfa/yBEB/0Z9VngCIF/1fzXYzANqrflRZAmA4vri83dv/3QwAHZP9LmYMgC7db2PGABjT/SbmCICjF/5hvBdfL5tNpwdAgt+9NPay2XR6AJz0x5Vxx0WzXbgS8IY/LJrtwpWAN/x+0Ww6PQBu+N2i2XR6ANzw20Wz6fQAuOE3i2ar+/8vA6CuvwyAyv4iACr7iwCo7PfxP89YZb+Ldnxqtsp+G83WtKmK38TNWXMVX4fNeVMVX82w/0/Y/wfsq2p+/KJ+D/tl88c/7mqnlOOWWn6s4+sNX8N+A/ttRd+BfvNF/Qb2a23/3dY5hUz+NF70x3q+TzltV8vvYb+D/Rb2mzp+v3VOS8O+ov2xij9s+kM1P6Qs22T2t88pdqf99Vb566bfwn4D+7qaH1LW7er5I+wPsN9X8PWO38F+C/tNTv+lofzjU0PK0uk1P7w01NO1BSHlCEL8P8lv39yX7Y/1e/FRfxAf9Ufx38ffOsYSn/J1Rv/1ar0L/vg8PuI72Pc1/WbpB9hfveivpu8q+u2KP8N+pH1bz+/W/Ch+Lb9f9S3sO9ifT/v93+9Wbj8m+eaGP6z7NsW3N/zn//e371L86bqvN/w5xXfX/W7D36uF76/7r2Ne8ufLfsziB9iPV/3PwwZ7yzcX/SGTb3+Aqf7D6oK75U/X/D6X7675MZfvL/ldNj9e8tdWwy76JyrsHrOf8835i6SO/adnztX9513bfPr1N5n8l4ffzW9hf2T9ZmPYWv7A+st5pa3q96y/clmBeyd/ZP21y1oq+t0A+zuX49Twe/HFF1988cUXX3zxxSf9f4m/8M3Wkfq386fDU4biiy+++OK/n+9/X0PA+Bb2lfikb2Ffsf4M+w72LesHxfoe9h3sG9hX4pO+Yv0Z9t2b+4r1590xyvvuvf2gWN/Dvivv//WF/VmxvoN9e9L/daGiUXufH0n1/eEY4osvvvjiiy+++OJ/P99sPuWCr1/PGmK+h/0Z9kNuf+2P2fEj7RvYt7A/wb6DfQ/7M+wH2I+0b2Dfwv4E+w72fTF/OLH/fQoAxN87d24+F1KK+ZH2zQV/7Z3yF30L+1Mtf2PLdrDvYX+G/QD7cftiFlXFN7BvYX+CfQf7HvZn2A+wH2nf7Prjyvwrr29hf4J9B/se9mfYD7Afad/AvoX9CfbdsX9c27478j3sz7AfYD+W9f2hb4r686Fvi/rh0J+K+jHZfxwtg29g3x6d3ivs/xi+w3wH+/7o/Gph/2cANJQfjoYq7P+a4HWU/3MGokv7w8ERHuVPsO9g369sE4jfwr6i/R72W9hXtN/DfgP7q+PV9DvxUX/tD6jqa9hf+a26fgf7GvaXv1bZb2Ff0X4P+9339xfD1fX9YntO8V9nIdOiLQv7L6NOi58l+X+/oGl+t+LH636b6uulr2PF//952GmxTRT3+4Xf3vD7DH538Ay1v0e77fdH/rD9+JjBH478bvvxmMEfr/s6hx+v+00GXx/6andGeddvjv1x6/E+g98e+/3ejP6u3x373dbj403fLuZkq3679XjM4A/H/trnRvor869X3yxyfv2q5lL+ck5e2tevk0l9xu9P+b4/9p8eDssZ4brf5vKX35jWnvGbXP6y2bozvs7kr7zZ/Rn/s0nW/XjSX1meGE75w7b/8NwjX6/44ym/y+L3K3485bc5fL2yPKTP+U0Of/EEszwtvfWpklO+2i29dizd1vP7Nb/7nAq0e2O449EOfL16LqE/6avb/vL358fGLu3rdX+s5W/8fqzkry3BP7V/YT+u+00lX2/4bSW/3/C7Uv6Zs5fucRTAN7CvxCf9GfY97Ls39yfYt2/uG9hX4uf1H5//9X3/5r6D/enNfQv75s19Jf5X8s+dw8rne9h3X8Lfuf7mD/ftm/sG9hXrhzf3Z9j339HXD92T7PuVb0277FvYn2Df3fXtPd/f9c09f77rq3t+gP140w93fXPPn+/6Fvane76/67t7vrvre9if7/nTXT/c8+1dP97zzW0/nvZ9ylRGfPHFF1988cUXX3zxxRdffPG/jv9x+Ez7Pex3sN/CfgP7GvYV7Y+wP8B+D/sd7Lew38C+hn1F+yPsD7Dfw34H+y3s7312toavYV/R/gj7A+z3sN/Bfgv7Dexr2Fe0P8L+APs97Hew38J+A/sa9hXtj7A/wH4P+x3st7D/9MB39eOZ8uKLv+W/nokQX3zxxRdf/D/RX7sPsvjiiy+++OKLn9P/N+x3rD///poBxve/v2aB8d3vr5mg/A71pzf3rfiy/b2xfzf/HJz/E7z/s6m+f15cCure/t/c9O/OvxTrB9ifK/iP1b34HvYd7E+wb2HfVPXdTz+h/S/7/eZk+WHMAPtzXd+/+h7xdUL7l/Wnuv78w28S2r+sb+r68YffJrR/UT8wfpfQ/nl98+x7xu8T2j+vb5/9ifGHhPbP60/PvmH8MaH98/rPFWB/hn0P+w72J9g/0/6blcE3sK9YP8D+DPse9h3sT7BvYd/AvmL9APsz7HvYd7A/wb6FfQP7ivUD7M+w72Hfwf4E+xb2TU7/6cvKz/kqq7/ctvuy7X/Xn2Hfw76D/Qn2Lewb2FesH2B/hn0P+w72J9i3sG9gX7F+gP25rO+OfF/Wn458V9a3R/5U1jdHvi3rqyPfFPXD2rpJ5vbf8+cjP5T1/ZE/l/Xdhp+h67+Nr0H/w2lAf1b7t58s7Qe1f/vN0n5U+7cfLe6b/duvFvft/u1ni/vT/u13i/tu//bDxX2/f/vl4v68f/vp4n7Yv/12cT/u3368vG8G1rcj60+R9R3s/xf2o/h/ur9VtD/C/gD7Pex3sN/CfgP7GvYV7Y+wP8B+D/sd7Lew38C+hn1F+yPsD7Dfw34H+y3sN7CvxRdffPHFF1988cUXX3zxxRdffPHFF1988cUXX3zxxRdffPHFF1988cUXX3zxxRdffPHFF1/8b+NLSUlJSUlJSUlJSUlJSUlJSUl9i/ofRG7pDg=="
+   },
+   "callouts": [
+    {
+     "name": "Hall",
+     "region": "B",
+     "x": 7495.6,
+     "y": -4954.1,
+     "z": 250.0
+    },
+    {
+     "name": "Doors",
+     "region": "Mid",
+     "x": 4701.2,
+     "y": 597.2,
+     "z": 687.3
+    },
+    {
+     "name": "Connector",
+     "region": "Mid",
+     "x": 6047.0,
+     "y": 1800.0,
+     "z": 497.4
+    },
+    {
+     "name": "Water",
+     "region": "Defender Side",
+     "x": 7808.0,
+     "y": 1800.0,
+     "z": 367.7
+    },
+    {
+     "name": "Spawn",
+     "region": "Defender Side",
+     "x": 11092.5,
+     "y": 378.8,
+     "z": 397.4
+    },
+    {
+     "name": "Flowers",
+     "region": "A",
+     "x": 9264.0,
+     "y": 2507.3,
+     "z": 497.4
+    },
+    {
+     "name": "Secret",
+     "region": "A",
+     "x": 10458.1,
+     "y": 3831.5,
+     "z": 300.9
+    },
+    {
+     "name": "Dugout",
+     "region": "A",
+     "x": 7660.7,
+     "y": 5854.1,
+     "z": 308.5
+    },
+    {
+     "name": "Site",
+     "region": "A",
+     "x": 6613.8,
+     "y": 5569.5,
+     "z": 308.5
+    },
+    {
+     "name": "Records",
+     "region": "Defender Side",
+     "x": 8973.2,
+     "y": -1470.3,
+     "z": 497.4
+    },
+    {
+     "name": "Top",
+     "region": "Mid",
+     "x": 2075,
+     "y": 725,
+     "z": 1000
+    },
+    {
+     "name": "Tunnel",
+     "region": "B",
+     "x": 8973.2,
+     "y": -2155.1,
+     "z": 497.4
+    },
+    {
+     "name": "Tower",
+     "region": "B",
+     "x": 8533.4,
+     "y": -2851.4,
+     "z": 761.9
+    },
+    {
+     "name": "Main",
+     "region": "A",
+     "x": 6368.6,
+     "y": 3825,
+     "z": 300.0
+    },
+    {
+     "name": "Restaurant",
+     "region": "A",
+     "x": 4430.5,
+     "y": 2813.1,
+     "z": 300
+    },
+    {
+     "name": "Link",
+     "region": "B",
+     "x": 4503.4,
+     "y": -591.6,
+     "z": 265.2
+    },
+    {
+     "name": "Art",
+     "region": "A",
+     "x": 4561.9,
+     "y": 3406.9,
+     "z": 265.2
+    },
+    {
+     "name": "Link",
+     "region": "A",
+     "x": 6055.2,
+     "y": 3782.7,
+     "z": 265.1
+    },
+    {
+     "name": "Plaza",
+     "region": "Mid",
+     "x": 2750,
+     "y": -325,
+     "z": 775
+    },
+    {
+     "name": "Shops",
+     "region": "Mid",
+     "x": 800,
+     "y": -1450,
+     "z": 775
+    },
+    {
+     "name": "Club",
+     "region": "B",
+     "x": 800,
+     "y": -1450,
+     "z": 475
+    },
+    {
+     "name": "Ramp",
+     "region": "B",
+     "x": 1750,
+     "y": -3800,
+     "z": 250
+    },
+    {
+     "name": "Main",
+     "region": "B",
+     "x": 4050,
+     "y": -4375,
+     "z": 250
+    },
+    {
+     "name": "Site",
+     "region": "B",
+     "x": 5800,
+     "y": -2850,
+     "z": 250
+    },
+    {
+     "name": "Screen",
+     "region": "B",
+     "x": 6260.4,
+     "y": -5000.9,
+     "z": 250.0
+    },
+    {
+     "name": "Spawn",
+     "region": "Attacker Side",
+     "x": -550,
+     "y": -600,
+     "z": 1000
+    }
+   ]
+  },
+  {
+   "name": "Split",
+   "uuid": "d960549e-485c-e861-8d71-aa9d1aed12a2",
+   "level": "/Game/Maps/Bonsai/Bonsai",
+   "sites": "A/B Sites",
+   "projection": {
+    "x_multiplier": 7.8e-05,
+    "y_multiplier": -7.8e-05,
+    "x_add": 0.842188,
+    "y_add": 0.697578
+   },
+   "floor": {
+    "size": 1024,
+    "bits": "eNrt3Uty4jAAAFGlWLDkCDnKHC06mo7iI2iphUqemUyY8DOQgN0Qda8Sfk9VYMC2jEMwMzMzMzMzMzMzM+uu8U9l/6K3Pxdl/X78E+nr6+vr6+vr6/flD7CfOvcj7AfWb537FfZL537WP2ozy6LxmH6E/aBP+hX2C+znzv0B9lPnfoT9wPqtc7/Cfuncz7A/LONvxi9t/FjOT7AfYT/o63N+gf2Pt9/13Jum9M++/WJ+7NwPrN9gv3buF9jPsD907ifYj4/t328/5eb8t69F/Hg8En19fX19fX19fX19fX39O/jr/4y+vr6+vv55f3pzqb6+/iz+31b6+voR9hPsD7C/nRLw/udmeb/s7LAl/Ar7DfZH2o+wn+byL8z+XO3NSeH8fH9/fc3s19XenCjOr7DfFvSnBwX6EfbT3f2vNcB+/vT/9bqsX2C/wn6D/ZH2I+wn2B9gP8N+gf0K+w32R339nf/09fX19fUXWP/WX9Q/sbtB/77+5C6dBf0X2A/6rL/R79p/P9cG6f/S19d/Dn9ny5O+vr6+/nP7E5uEttd8zr0J+vr6+vr6+rP4x787PZc/nBxSgv2gv5C/D64nH2tRP7B+gf0B9iPshw79l8Mpjvr6+vqEPz6mfziGn+sn2B9gv8B+g/3jr2AL+xn2C+w32H9/Aew+EUv7eWtCfoH9ujUT449bM1/p7438Dn7ampCfYb9uzcT449bMkJ/D7mdBf369eEbCef2R9nPn/qivr6+vr6+vr6+vr38n/6ONvr6+vr6+vv5D+xn2B9hPsB9hP7B+g/0K+6VzP+ujfoT9oD+zfzDf5MziD/hZH/Uj7AfWb7BfZ/OPXmJXLP7L+3lZ/9I9KX81tUjo6+vr6+vr6+s/tX9ypUdf//7+0aX6+lP+1H309fX19fX19fX19fX19fWfy//oTV9fX19ff2F/A3/+6evr6+vr6+tfuM/b5QNW9fX1WX99xYFF+vr6S/rxnP92dAje3f0E+wPsF9iv1/rTL92b/Ab74zl/XMCP0/5mCT/B/jDtX39I/ub7foH9CvsN9kfaT7CfO/cL7FfYP34a9PX19fX19fX1v+OnJ/dzYP0B9hPsR9gPrN9gv8J+gf0M+wPsJ9iPt/rxNj+wfoP9CvsF9jPsDzf74SY/wX4E/b1ZVd/1m76+vr6+fof++Gj+VKvJW+vr6/frfwwhTxD6+nP6+5+M+vr6z+MXfX39H+Mf7x7Sv6N/4lk95a9P72HR19fv3E+v+vqgH76Vvr6+/u2fv0lfX19f/8v+f1JfX1+f97dj0NfX19dfwj+/JZvwK+w32B9pP8J+OuHvP8a8/gD7GfYL7FfYb7A/0n6E/QT7A+xn2C+wX2G/wf5I+xH2E+wPsJ9hv8B+hf0G+yPtR9hPsD/Afob9cmr973MUs/sV9hvsj8v406OI+mf8V9j/Bftj3/4L7K9gf8P569PbCZ/CnzpaT19fX19fX18f9A9PTqOvr6+vr6+vr6+/pH9wK319/Vv8cn5c+vq7nT01mf73/c3Fqc/6+vr6+vr6D+eHr6evT/vTPy+sr6+vr/95nb5+z/6Z9OfwC+xn2B9gP8F+nN+//Kic32C/wn6B/Qz7A+wn2I+wH1i/wX6F/QL7GfYH2E+wH2E/6Ovr6+s/hj/H9h/9vv2Ddby//6719fV/un9yx5q+vr6+vv6xP1v6+vr6+vr6+vr6+vr6j+TPNwZ9fX19fX19fX19/Q79OSba6evr6+vr6+83fjX9H+W/6evr6+vr6+vr6+vr6+vro35YIH19fX19fX19fX19fX19fX0zMzMzMzN7mn4D+69pkA=="
+   },
+   "callouts": [
+    {
+     "name": "Back",
+     "region": "A",
+     "x": 7345.0,
+     "y": -7858.0,
+     "z": -0.0
+    },
+    {
+     "name": "Lobby",
+     "region": "A",
+     "x": 6814.2,
+     "y": -2457.7,
+     "z": 300
+    },
+    {
+     "name": "Main",
+     "region": "A",
+     "x": 6280.0,
+     "y": -4492.8,
+     "z": 200.0
+    },
+    {
+     "name": "Rafters",
+     "region": "A",
+     "x": 5434.7,
+     "y": -6258.4,
+     "z": 550.0
+    },
+    {
+     "name": "Ramps",
+     "region": "A",
+     "x": 4330,
+     "y": -4750,
+     "z": 590
+    },
+    {
+     "name": "Screens",
+     "region": "A",
+     "x": 5648.7,
+     "y": -8868.6,
+     "z": 200.0
+    },
+    {
+     "name": "Sewer",
+     "region": "A",
+     "x": 4862.6,
+     "y": -2367.3,
+     "z": 59.3
+    },
+    {
+     "name": "Site",
+     "region": "A",
+     "x": 6588.7,
+     "y": -6761.1,
+     "z": 100.0
+    },
+    {
+     "name": "Tower",
+     "region": "A",
+     "x": 4636.8,
+     "y": -6748.2,
+     "z": 650.0
+    },
+    {
+     "name": "Spawn",
+     "region": "Attacker Side",
+     "x": 1902.0,
+     "y": 59.6,
+     "z": 300.0
+    },
+    {
+     "name": "Alley",
+     "region": "B",
+     "x": -1158.0,
+     "y": -8066.3,
+     "z": 400.0
+    },
+    {
+     "name": "Back",
+     "region": "B",
+     "x": -3107.2,
+     "y": -7417.3,
+     "z": 300.0
+    },
+    {
+     "name": "Link",
+     "region": "B",
+     "x": -27.7,
+     "y": -2369.8,
+     "z": 350.0
+    },
+    {
+     "name": "Garage",
+     "region": "B",
+     "x": -2190.8,
+     "y": -3848.0,
+     "z": 300.0
+    },
+    {
+     "name": "Rafters",
+     "region": "B",
+     "x": -637.1,
+     "y": -6070.6,
+     "z": 922.3
+    },
+    {
+     "name": "Site",
+     "region": "B",
+     "x": -2167.2,
+     "y": -6264.8,
+     "z": 400.0
+    },
+    {
+     "name": "Stairs",
+     "region": "B",
+     "x": 1061.5,
+     "y": -6761.0,
+     "z": 840.0
+    },
+    {
+     "name": "Tower",
+     "region": "B",
+     "x": 168.9,
+     "y": -5290.2,
+     "z": 900
+    },
+    {
+     "name": "Lobby",
+     "region": "B",
+     "x": -1271.6,
+     "y": -1983.6,
+     "z": 300.0
+    },
+    {
+     "name": "Spawn",
+     "region": "Defender Side",
+     "x": 2142.4,
+     "y": -8965.0,
+     "z": 500.0
+    },
+    {
+     "name": "Bottom",
+     "region": "Mid",
+     "x": 1922.7,
+     "y": -2899.5,
+     "z": 450
+    },
+    {
+     "name": "Mail",
+     "region": "Mid",
+     "x": 1155.3,
+     "y": -4808.6,
+     "z": 800.0
+    },
+    {
+     "name": "Top",
+     "region": "Mid",
+     "x": 2022.0,
+     "y": -4596.9,
+     "z": 650.0
+    },
+    {
+     "name": "Vent",
+     "region": "Mid",
+     "x": 3155.2,
+     "y": -5338.5,
+     "z": 650
+    }
+   ]
+  },
+  {
+   "name": "Summit",
+   "uuid": "756da597-416b-c0f2-f47b-afbdf28670bc",
+   "level": "/Game/Maps/Plummet/Plummet",
+   "sites": "A/B Sites",
+   "projection": {
+    "x_multiplier": 7.5e-05,
+    "y_multiplier": -7.5e-05,
+    "x_add": 0.047401,
+    "y_add": 0.978891
+   },
+   "floor": {
+    "size": 1024,
+    "bits": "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"
+   },
+   "callouts": [
+    {
+     "name": "Bottom",
+     "region": "Mid",
+     "x": 7500,
+     "y": 5825,
+     "z": 425
+    },
+    {
+     "name": "Top",
+     "region": "Mid",
+     "x": 4025,
+     "y": 6525,
+     "z": 425
+    },
+    {
+     "name": "Lobby",
+     "region": "A",
+     "x": 3175.0,
+     "y": 8625,
+     "z": 200
+    },
+    {
+     "name": "Main",
+     "region": "A",
+     "x": 5500,
+     "y": 8625,
+     "z": 200
+    },
+    {
+     "name": "Garden",
+     "region": "A",
+     "x": 7675,
+     "y": 9925,
+     "z": 200
+    },
+    {
+     "name": "Site",
+     "region": "A",
+     "x": 7675,
+     "y": 11600,
+     "z": 200
+    },
+    {
+     "name": "Art",
+     "region": "A",
+     "x": 9525,
+     "y": 9925,
+     "z": 350
+    },
+    {
+     "name": "Cave",
+     "region": "A",
+     "x": 9525,
+     "y": 12125,
+     "z": 350
+    },
+    {
+     "name": "Hall",
+     "region": "A",
+     "x": 9525,
+     "y": 8600,
+     "z": 350
+    },
+    {
+     "name": "Link",
+     "region": "A",
+     "x": 8250,
+     "y": 8050,
+     "z": 200
+    },
+    {
+     "name": "Lobby",
+     "region": "B",
+     "x": 5125,
+     "y": 3225,
+     "z": 100
+    },
+    {
+     "name": "Spawn",
+     "region": "Defender Side",
+     "x": 12075,
+     "y": 6175,
+     "z": 675
+    },
+    {
+     "name": "Window",
+     "region": "Mid",
+     "x": 8700,
+     "y": 5825,
+     "z": 675
+    },
+    {
+     "name": "Gym",
+     "region": "B",
+     "x": 10525,
+     "y": 3100.0,
+     "z": 675
+    },
+    {
+     "name": "Trophy",
+     "region": "B",
+     "x": 9075,
+     "y": 3675.0,
+     "z": 425
+    },
+    {
+     "name": "Tower",
+     "region": "B",
+     "x": 10175,
+     "y": 1450.0,
+     "z": 675
+    },
+    {
+     "name": "Drop",
+     "region": "B",
+     "x": 9850,
+     "y": 75.0,
+     "z": 325
+    },
+    {
+     "name": "Site",
+     "region": "B",
+     "x": 8550,
+     "y": 1375.0,
+     "z": 325
+    },
+    {
+     "name": "Link",
+     "region": "B",
+     "x": 7500,
+     "y": 3775,
+     "z": 425
+    },
+    {
+     "name": "Fountain",
+     "region": "Mid",
+     "x": 5675,
+     "y": 6175,
+     "z": 425
+    },
+    {
+     "name": "Bend",
+     "region": "Mid",
+     "x": 6475,
+     "y": 7850,
+     "z": 425
+    },
+    {
+     "name": "Tiles",
+     "region": "Mid",
+     "x": 4960.9,
+     "y": 4233.6,
+     "z": 425
+    },
+    {
+     "name": "Main",
+     "region": "B",
+     "x": 6500,
+     "y": 1850.0,
+     "z": 425
+    },
+    {
+     "name": "Spawn",
+     "region": "Attacker Side",
+     "x": 1100,
+     "y": -100,
+     "z": 200
+    }
+   ]
+  },
+  {
+   "name": "Sunset",
+   "uuid": "92584fbe-486a-b1b2-9faa-39b0f486b498",
+   "level": "/Game/Maps/Juliett/Juliett",
+   "sites": "A/B Sites",
+   "projection": {
+    "x_multiplier": 7.8e-05,
+    "y_multiplier": -7.8e-05,
+    "x_add": 0.5,
+    "y_add": 0.515625
+   },
+   "floor": {
+    "size": 1024,
+    "bits": "eNrt3UFu6zYUhWEZGnjoJXgpXpq4NAJvI+wKyqITDgiyfS9NnxNRCuWIPIn1XyATOdan2Dx0dEUlw0BRFLW1Lv9+eaWfsxH7OTudf/3pR51/++lnnT9l6Rtw+sXr3oDxxc9G5J//8/9Uxk84Aq9K//8fXpOAv/J99fez1r++9Z0o+a+VdGPvpbzy1e8+B05zP4n9rkMwl8qL/X4fw6ei3+8dWPDvyz6zPx7cP4v9C77Uv+JL/ZvYn7R+xfTf1B/F/lnsX8R+xlf6J7E/iv2z2L+I/ZvYz/hKfxT7Z7F/Efs3sT+J/az1T2J/FPtnsX8R+zexP4n9jK/0T/hSf8SX+md8qX/Bl/rXg/s3fKk/if2Mr/RP+FJ/xMfHx8fHx8fHx8fHx8fHx8fHx8fHx8d/Xt8WjsW9fRxf6Dux78V+EPtR7Cexn9W+EftW7C9UFPuffF0+7wexn9W+EftW7Huxn/G1vhH7Hv/QfsbHfwL/4f7E0X2DL/UtPj4+Pj4+Pj4+Pj4+fvUx4OPj4+Pj4+N/Kd/NH5j2WxaFj4+Pj4+Pj4+Pj4//RP7Dy/jHhe8a86Ybk647+e5BP+/k+8f8cS8/POZf9vLjY/51Lz895t/28vNj/rSbb2bbK1Y/f+L/m40L3zZuuf9m3M93s+2xq+9n2ytm4PN+fphv3yX+tX6cbzd7xL/WT/PtdofZv77/Od/uuvpmtt3v5W/p9Y5bbsDb03czP3b1/cxPXf0wHxdd/Tj3zQ4fP9V+mvu2p5/nvuvqm/m8YD//8VfvW7HvxL4X+0HsR7GfxH5W+6bkr/2dkOq/MZPrJwCh7/B38O3Dx+ZWn4ePj4+Pj4+Pj4+Pj4//RP75w/48Pv6nfLu4F3x8fHx8fPwK//cKJDdbb4qPj49f7dsPFjTifxF/uUOwu1+8/oz/HfylX1bcgP8l/dL8j4+Pj4+Pj4+Pj4+Pv8E/1/efiueq+PhvBy0+Pj4+Pj4+Pj4+Pj7+0/pbzj+d2PdiP3Tz3680ePGj2E9iP6t9I/at2Hfrvmvt+3Xft/bDuh9a+3Hdj639tO6n1n5e93Nz36z7prVv133b2nfrvmvt+3Xft/bDuh9a+3Hdj639tO6n1n5e93Nz36z7prVv133b2nfrvmvtv0l4/mgC2N8P635o7cd1P7b207qfWvt53c/NfbPum9Z+XVl8/N/Pj2vLVko9qJ19L/YHrZ/EfhT7Qex7/EP77tv5P14e+LGPb/EP7buD+x7/0H4Q+1HsJ7Gf1b4X+5vPv8rXn/c8/1zs2uHjf+jbhf4vPj7+UX37/owHHx//Cfzi/IKPj4+Pv5dffZa34I+f/P0P/wC+nT0THx8fHx8fH//p/VHsnzb4UwN/UPtTtW9vLfxbtT808a/1/rWFfxH751rfvjvUnfyx1h/a+CexP6j9qc63a/v4jH+r84dW/rXaX65F35VWmLw/ttUVKa9lxL49uO8+5xf3/Z18f3A/HNzP+If2w8HnP4uPj/89/fObeQT/MH7xCi8+/sf7/PCmwS/kv9YJHx8fHx8fHx8fHx8ff7M/Vaw9Grc/Un1Oi4//uH/Xk7CL9yfj4+Pj4+Pj4z+Pv3Qs+Pj4+Pj4+H18I/YHrZ/Efjy4H8S+F/tO7Fuxb8T+oPXTwf24o//+k7TGD2Lfi30n9q3YN2J/0PpJ7MeD+0Hse7HvxL4V+0bsD1o/dfJt1f0B9QtZ8PHx8fHx8Q/pr+4JHx8fX+sbsT9o/ST245s1Vgr/In79r+LxdxPnbxLPP1nr/yH2/xb7GR8fHx8fHx8fHx+/h5+misv+paN2+/jxpvXDVev7i9g/a/zX8qPWf/+Pcw7nq19/8fgbLmL/KvZvYn8S+1nrn8T+iI+Pj4+Pj4+Pj4+Pj4+Pj4//1L66/6Tuv8n7j+r+q7r/rO6/q68/HP3616D2J7F/E/tXsX8R++cN/qWBP27wr9UrRTZOAHbhmOziWDXDnhNApX+X1d34Xzut9O/v2WhZC/7p/p4VgX83VIPCv4uqV/gt4r/FbxH/LX6T+G/wm8R/g98r/gt+t/gv+N3iv+B3i/+C3y3+C363+C/43eK/4HeL/4LfLf5lv1/8y36/+Jf9fvEv+/3iX/b7xb/s94t/2e8X/7LfL/5Fv2P8i37H+Bf9jvEv+h3jX/Q7xr/od4x/0e8Y/6LfMf4lv2f8S37P+Jf8nvEv+T3jX/J7xr/k94x/ye8Z/5LfM/4Fv2v87/15TzqIfS/2ndi3Yt+I/UHrJ7EfxX4Q+76nnyXxX/Wt2Ddif9D6SexHsR/Evhf7TuxbsW/E/qD1k9iPYj+IfS/2ndi3Yt+I/UHrJ7EfxX4Q+17sO7Fvxb4R+4PWT2I/iv0g9r3Yd2Lfin0j9getn8R+FPtB7Hux78S+FftG7A9aP4n9KPaD2Pdi34l9K/aN2B+0fhL7UewHse/FvhP7VuwbsT9o/ST2o9gPYt+LfSf2rdg3Yn/Q+knsR7EfxL4X+w4fHx8fHx8fHx8fHx8fHx8fHx8fHx8fHx8fHx8fHx8fHx8fHx8fHx8f/+v6FEVR1DeufwDqcgBe"
+   },
+   "callouts": [
+    {
+     "name": "Boba",
+     "region": "B",
+     "x": 2200,
+     "y": -4800,
+     "z": -200
+    },
+    {
+     "name": "Tiles",
+     "region": "Mid",
+     "x": -1800,
+     "y": 400,
+     "z": -200
+    },
+    {
+     "name": "Market",
+     "region": "B",
+     "x": -200,
+     "y": -3400,
+     "z": -200
+    },
+    {
+     "name": "Site",
+     "region": "B",
+     "x": -600,
+     "y": -5850,
+     "z": -200
+    },
+    {
+     "name": "Main",
+     "region": "B",
+     "x": -2000,
+     "y": -5650,
+     "z": -200
+    },
+    {
+     "name": "Lobby",
+     "region": "B",
+     "x": -3400,
+     "y": -2600,
+     "z": -200
+    },
+    {
+     "name": "Bottom",
+     "region": "Mid",
+     "x": -1800,
+     "y": -2025,
+     "z": -200
+    },
+    {
+     "name": "Courtyard",
+     "region": "Mid",
+     "x": -600,
+     "y": -1200,
+     "z": -200
+    },
+    {
+     "name": "Lobby",
+     "region": "A",
+     "x": -1800,
+     "y": 2000,
+     "z": -200
+    },
+    {
+     "name": "Main",
+     "region": "A",
+     "x": -400,
+     "y": 2200,
+     "z": -200
+    },
+    {
+     "name": "Link",
+     "region": "A",
+     "x": 2200,
+     "y": 3000,
+     "z": -200
+    },
+    {
+     "name": "Site",
+     "region": "A",
+     "x": 1000,
+     "y": 3200,
+     "z": -200
+    },
+    {
+     "name": "Elbow",
+     "region": "A",
+     "x": 200,
+     "y": 4200,
+     "z": -200
+    },
+    {
+     "name": "Alley",
+     "region": "A",
+     "x": 3400,
+     "y": 3600,
+     "z": -200
+    },
+    {
+     "name": "Spawn",
+     "region": "Defender Side",
+     "x": 3805.5,
+     "y": -1989.1,
+     "z": -198.5
+    },
+    {
+     "name": "Top",
+     "region": "Mid",
+     "x": 2000,
+     "y": -2000,
+     "z": -200
+    },
+    {
+     "name": "Spawn",
+     "region": "Attacker Side",
+     "x": -6025,
+     "y": -400,
+     "z": -200
+    }
+   ]
+  }
+ ]
+}

@@ -51,6 +51,7 @@ from models import (
     Shots,
     SpikeEvent,
     SplitStats,
+    Spot,
     StatHistory,
     StatLine,
     StatsBundle,
@@ -923,6 +924,42 @@ def _on_minimap(location: Any, details: dict[str, Any]) -> list[float] | None:
     return [round(x, 3), round(y, 3)]
 
 
+def _position(location: Any) -> list[float] | None:
+    """A game position as [x, y] in centimetres."""
+    try:
+        x, y = location["x"], location["y"]
+    except (KeyError, TypeError):
+        return None
+    if not all(_is_number(value) and math.isfinite(value) for value in (x, y)):
+        return None
+    return [round(x, 1), round(y, 1)]
+
+
+def _is_number(value: Any) -> bool:
+    return isinstance(value, (int, float)) and not isinstance(value, bool)
+
+
+def _spots(locations: Any) -> list[Spot] | None:
+    """Where each living player stood and looked, as tracker.gg lists them for a moment."""
+    spots = []
+    for entry in locations if isinstance(locations, list) else []:
+        if not isinstance(entry, dict) or not entry.get("platformUserIdentifier"):
+            continue
+        where = _position(entry.get("location"))
+        if where is None:
+            continue
+        view = entry.get("viewRadians")
+        spots.append(
+            Spot(
+                riot_id=entry["platformUserIdentifier"],
+                x=where[0],
+                y=where[1],
+                view=round(view, 4) if _is_number(view) and math.isfinite(view) else None,
+            )
+        )
+    return spots or None
+
+
 def _kill(event: dict[str, Any], map_details: dict[str, Any]) -> Kill:
     meta = event.get("metadata") or {}
     finish = meta.get("finishingDamage") or {}
@@ -958,6 +995,8 @@ def _kill(event: dict[str, Any], map_details: dict[str, Any]) -> Kill:
         distance_m=distance,
         killer_at=_on_minimap(stood, map_details),
         victim_at=_on_minimap(fell, map_details),
+        victim_pos=_position(fell),
+        spots=_spots(meta.get("playerLocations")),
     )
 
 
@@ -970,6 +1009,8 @@ def _spike_event(event: Any, map_details: dict[str, Any]) -> SpikeEvent | None:
         site=site if isinstance(site, str) else None,
         time=_seconds(event.get("roundTime")),
         at=_on_minimap(event.get("location"), map_details),
+        pos=_position(event.get("location")),
+        spots=_spots(event.get("playerLocations")),
     )
 
 

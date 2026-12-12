@@ -17,3 +17,6 @@ __pycache__/
 
 # macOS
 .DS_Store
+
+# Tools built on this computer, such as vrfkit for reading replays
+.tools/

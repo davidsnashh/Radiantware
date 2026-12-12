@@ -69,6 +69,9 @@ class Settings(BaseSettings):
     # Folder with replay files for the replay tools. Unset means the game's own
     # folder, which only exists on Windows.
     replay_dir: Path | None = None
+    # The vrfkit program, which reads where players were and looked in a replay. Unset
+    # means one on the PATH, or one built into .tools/vrfkit in the project.
+    vrfkit: Path | None = None
 
     log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"] = "INFO"
 
@@ -78,7 +81,7 @@ class Settings(BaseSettings):
     host: str = Field("127.0.0.1", validation_alias="MCP_HOST")
     port: int = Field(8000, validation_alias="MCP_PORT", ge=1, le=65535)
 
-    @field_validator("data_dir", "replay_dir", "browser_executable")
+    @field_validator("data_dir", "replay_dir", "browser_executable", "vrfkit")
     @classmethod
     def _expand_home(cls, value: Path | None) -> Path | None:
         """A path may start with ~, which nothing else expands when it comes from .env."""

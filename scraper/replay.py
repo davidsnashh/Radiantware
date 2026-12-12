@@ -1,40 +1,58 @@
-"""Local replay files: what can be done with them today, and where a reader plugs in.
+"""Local replay files: finding them safely, reading them, and what they tell.
 
 A replay only exists on the computer of someone who played in the match and
 downloaded it in the game. There is nowhere to fetch another player's replays
 from, so everything here works on files that are already on this machine, and
 only on those in the replay folder.
 
-Reading what is inside a replay is not built yet, because the format is not
-documented. This module finds and checks the files, and lays out the pieces a
-reader plugs into:
+Reading goes through two pieces:
 
     ReplayParser      turns a file into a Replay: the match as a list of events
     ReplayAnalyzer    answers one kind of question from a Replay
 
-A reader is plugged in by setting `parser`. analyze() then reads replays with
-it and runs the analyzers in ANALYZERS. PLANNED lists those meant to follow.
+`parser` reads VALORANT's .vrf files as far as they can be read without the
+game (see vrf.py), and analyze() runs the analyzers in ANALYZERS on what it
+reads (see replay_analyses.py). PLANNED lists the analyses that need the part
+of a replay that cannot be read yet.
 """
 
 from __future__ import annotations
 
+import bisect
+import dataclasses
+import logging
 import os
 import re
 import stat
 import struct
 import sys
 import unicodedata
-from collections import Counter
-from collections.abc import Mapping, Sequence
+from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
+from itertools import pairwise
 from pathlib import Path
 from typing import Any, Protocol
 
-from .exceptions import TrackerError
+from models import MatchDetails
 
-# Guides name both endings for the game's replay files.
-REPLAY_SUFFIXES = (".vrf", ".dem")
+from . import vrf
+from .exceptions import TrackerError
+from .replay_analyses import (
+    LineOfSight,
+    Movement,
+    NotAvailable,
+    Rounds,
+    RoundState,
+    Summary,
+    clock,
+)
+from .replay_analyses import shown as _shown
+from .vrfkit import Network
+
+log = logging.getLogger(__name__)
+
+REPLAY_SUFFIXES = (".vrf",)
 # Links followed one into the next before a path is given up on.
 _MAX_HOPS = 8
 # Far longer than any real path to a replay, which keeps the checks quick.
@@ -53,7 +71,15 @@ LOCAL_ONLY = (
     "match and downloaded it in the game, and nowhere else. Other players' replays cannot "
     "be fetched."
 )
-UNDOCUMENTED = "The replay format is not documented, so nothing inside a replay can be read yet."
+NOT_READ = (
+    "Where players were, what they bought and what their abilities did is not read from a "
+    "replay. It is in the replay's network data, which is compressed and scrambled "
+    "differently for every patch."
+)
+NO_NAMES = (
+    "A replay does not name its players. It numbers each one's character, and kills and "
+    "ultimates name characters by those numbers."
+)
 NO_FOLDER = (
     "No replay folder is set. The game only runs on Windows, where it keeps replays in "
     "%LOCALAPPDATA%\\VALORANT\\Saved\\Demos. To use replay files on this computer, choose "
@@ -71,7 +97,7 @@ class _TooManyLinks(ReplayError):
 
 
 class ReplayNotSupportedError(ReplayError):
-    """Reading replays is not built yet."""
+    """The file is not in a format the reader knows."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -98,7 +124,8 @@ class ReplayFile:
 class ReplayEvent:
     """One thing that happened in a match: a shot, an ability, a death, a plant."""
 
-    round: int
+    # None for something that happened before the first round began.
+    round: int | None
     # Seconds into the round.
     time: float
     kind: str
@@ -106,6 +133,8 @@ class ReplayEvent:
     target: str | None = None
     position: tuple[float, float, float] | None = None
     detail: Mapping[str, Any] = field(default_factory=dict)
+    # Seconds since the replay began.
+    at: float | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -116,16 +145,30 @@ class Replay:
     map: str | None
     players: tuple[str, ...]
     events: tuple[ReplayEvent, ...]
+    # What the file says about the match: its ID, length, game version and the like.
+    about: Mapping[str, Any] = field(default_factory=dict)
+    # Parts of the file that could not be read. Reading went on past each of them.
+    problems: tuple[str, ...] = ()
+    # What the reader leaves unread in every replay, in words.
+    unread: tuple[str, ...] = ()
+    # The match's scoreboard from tracker.gg, when it is saved: names, teams and positions.
+    scoreboard: MatchDetails | None = None
+    # Seconds from the start of the replay to its end, when the whole file could be read.
+    ended_at: float | None = None
+    # Each player's agent, keyed by their account, as the header lists them.
+    loadouts: Mapping[str, str] = field(default_factory=dict)
+    # Where everyone stood and looked, from the network data, when vrfkit read it.
+    network: Network | None = None
 
 
 class ReplayParser(Protocol):
     def parse(self, file: ReplayFile) -> Replay:
-        """Read a replay file.
+        """Read a replay file, as far as it can be read.
 
-        Raises ReplayNotSupportedError for a file it cannot read, such as one
-        from a game version it does not know, and ReplayError for a damaged one.
-        An OSError, EOFError, ValueError or struct.error on the way is reported
-        as ReplayError as well.
+        Raises ReplayNotSupportedError for a file not in a format it knows. A
+        damaged part goes into the Replay's problems, and reading goes on past
+        it. An OSError, EOFError, ValueError or struct.error on the way is
+        reported as ReplayError.
         """
         ...
 
@@ -150,22 +193,6 @@ class Planned:
         return {"analysis": self.name, "will_answer": list(self.answers), "needs": self.needs}
 
 
-ROUND_STATE = Planned(
-    "round_state",
-    "where every player was, with health and equipment, at each moment of a round",
-    (
-        "Who was alive and where at any moment of a round",
-        "How a round was won or lost: the trades, the retake, the time left",
-    ),
-)
-LINE_OF_SIGHT = Planned(
-    "line_of_sight",
-    "player positions and view directions, and the shape of the map",
-    (
-        "Who could see whom, and when",
-        "Which angles a player held, and which ones they were killed from",
-    ),
-)
 UTILITY = Planned(
     "utility",
     "every ability use, with who it hit and for how long",
@@ -175,43 +202,152 @@ UTILITY = Planned(
         "How long smokes and walls covered what they were meant to cover",
     ),
 )
-PLANNED = (ROUND_STATE, LINE_OF_SIGHT, UTILITY)
-
-
-class Summary:
-    """What any reader of the format gives: the map, the players and what happened."""
-
-    name = "summary"
-
-    def analyze(self, replay: Replay) -> dict[str, Any]:
-        return {
-            "map": replay.map,
-            "players": list(replay.players),
-            "rounds": len({event.round for event in replay.events}),
-            "events": dict(Counter(event.kind for event in replay.events).most_common()),
-        }
-
+PLANNED = (UTILITY,)
+# What analyze_replay runs before the planned analyses.
+BUILT = ("rounds", "round_state", "line_of_sight", "movement")
 
 # The analyzers that exist, by name. A planned one goes here once it is built.
-ANALYZERS: dict[str, ReplayAnalyzer] = {"summary": Summary()}
+ANALYZERS: dict[str, ReplayAnalyzer] = {
+    analyzer.name: analyzer
+    for analyzer in (Summary(), Rounds(), RoundState(), LineOfSight(), Movement())
+}
 
 
-class NoParser:
-    """Stands in until a reader for the format exists."""
+class VrfReader:
+    """Reads VALORANT's .vrf files, as far as they can be read without the game."""
 
     def parse(self, file: ReplayFile) -> Replay:
-        raise ReplayNotSupportedError(
-            f"{file.path.name} cannot be read. {UNDOCUMENTED} get_match_rounds has the "
-            "round-by-round data tracker.gg keeps for a match."
+        try:
+            found = vrf.read(file.path)
+        except vrf.NotAReplayError as exc:
+            raise ReplayNotSupportedError(f"{file.path.name} {exc}") from exc
+        return from_vrf(file, found)
+
+
+def from_vrf(file: ReplayFile, found: vrf.VrfReplay) -> Replay:
+    """What was read from a .vrf file, as a Replay whose events are placed in rounds."""
+    events = sorted(found.events, key=lambda event: event.at_ms)
+    starts, numbers, lost = _round_starts(events)
+    timeline = []
+    for event in events:
+        index = bisect.bisect_right(starts, event.at_ms) - 1
+        began = starts[index] if index >= 0 else 0
+        timeline.append(
+            ReplayEvent(
+                round=numbers[index] if index >= 0 else None,
+                time=(event.at_ms - began) / 1000,
+                kind=event.kind,
+                detail=_detail(event),
+                at=event.at_ms / 1000,
+            )
         )
+    seconds = found.length_ms / 1000 if found.length_ms else None
+    level = found.levels[0] if found.levels else None
+    about = {
+        "match_id": found.match_id() or uuid_in(file.path.stem),
+        "length": clock(seconds) if seconds else None,
+        "length_seconds": round(seconds) if seconds else None,
+        "recorded_at": found.recorded_at.isoformat(timespec="seconds")
+        if found.recorded_at
+        else None,
+        "game_version": found.game_version,
+        # The level as the file names it, when the map's name is not known here.
+        "level": level[:200] if level and not vrf.known_level(level) else None,
+        "agents": found.agents(),
+    }
+    return Replay(
+        file,
+        found.map,
+        (),
+        tuple(timeline),
+        about=_shown(about),
+        problems=(*found.problems, *lost),
+        unread=(NOT_READ, NO_NAMES),
+        # A file cut short still says how long the whole match was, which its last round did not.
+        ended_at=seconds if found.whole else None,
+        loadouts=found.loadouts(),
+    )
 
 
-parser: ReplayParser = NoParser()
+def _round_starts(events: Sequence[vrf.Event]) -> tuple[list[int], list[int], list[str]]:
+    """When each round began, in ms, the round's number, and what is missing.
+
+    A round start carries the game's own round number, counting from 0, so a
+    start that could not be read leaves a gap rather than shifting every round
+    after it. A start sent twice for one round counts once.
+    """
+    starts: list[int] = []
+    given: list[int | None] = []
+    for event in events:
+        if event.kind != "round_start":
+            continue
+        number = event.words[0] if event.words else None
+        if number is not None and given and number == given[-1]:
+            continue
+        starts.append(event.at_ms)
+        given.append(number)
+    own = [number for number in given if number is not None]
+    if len(own) != len(given) or any(b <= a for a, b in pairwise(own)):
+        return starts, list(range(1, len(starts) + 1)), []
+    numbers = [number + 1 for number in own]
+    lost = []
+    for before, after in pairwise([0, *numbers]):
+        if after > before + 1:
+            missing = (
+                f"round {before + 1}"
+                if after == before + 2
+                else f"rounds {before + 1} to {after - 1}"
+            )
+            where = f"counted in round {before}" if before else "not placed in any round"
+            lost.append(f"The start of {missing} could not be read, so its events are {where}.")
+    return starts, numbers, lost
 
 
-def can_read() -> bool:
-    """Whether a reader for the replay format is plugged in."""
-    return not isinstance(parser, NoParser)
+def _detail(event: vrf.Event) -> dict[str, int]:
+    if event.words is None:
+        return {}
+    if event.kind == "kill":
+        return {"killer": event.words[0], "victim": event.words[1]}
+    if event.kind == "ultimate":
+        return {"character": event.words[0]}
+    return {}
+
+
+def uuid_in(text: str) -> str | None:
+    """The UUID text is, such as a replay named after its match, or None."""
+    found = re.fullmatch(
+        r"[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}", text.strip(), re.IGNORECASE
+    )
+    return found[0].lower() if found else None
+
+
+parser: ReplayParser = VrfReader()
+
+
+def look_inside(file: ReplayFile) -> dict[str, Any]:
+    """A quick look at a replay's start: which match it is of, without reading it all."""
+    try:
+        found = vrf.peek(file.path)
+    except vrf.NotAReplayError as exc:
+        return {"readable": False, "note": f"This file {exc}"}
+    except OSError as exc:
+        return {"readable": False, "note": f"This file could not be read: {exc.strerror or exc}"}
+    except Exception:
+        # One odd file must not take the whole listing down.
+        log.exception("looking inside %s failed", file.path.name)
+        return {"readable": False, "note": "This file could not be read."}
+    seconds = found.length_ms / 1000 if found.length_ms else None
+    return _shown(
+        {
+            "match_id": found.match_id() or uuid_in(file.path.stem),
+            "map": found.map,
+            "length": clock(seconds) if seconds else None,
+            "recorded_at": found.recorded_at.isoformat(timespec="seconds")
+            if found.recorded_at
+            else None,
+            "game_version": found.game_version,
+        }
+    )
 
 
 def default_folder() -> Path | None:
@@ -471,43 +607,104 @@ def open_replay(path: str, folder: Path | None) -> ReplayFile:
     return found
 
 
-def analyze(
-    replay: ReplayFile, planned: Sequence[Planned], feature: str, meanwhile: str
-) -> dict[str, Any]:
-    """Read a replay and run the analyzers that exist, or say why that cannot be done yet.
+def load(
+    replay: ReplayFile,
+    *,
+    scoreboard: MatchDetails | None = None,
+    network: Network | None = None,
+) -> Replay:
+    """Read a replay with the parser, with the match's scoreboard and network data added.
 
-    planned are the analyses asked for. Those without an analyzer in ANALYZERS
-    are listed as not built yet.
+    Raises ReplayNotSupportedError for a file not in a format the parser knows,
+    and ReplayError for one that cannot be read.
     """
     try:
         match = parser.parse(replay)
-    except ReplayNotSupportedError:
-        return not_built(feature, replay, planned, meanwhile)
     except ReplayError:
         raise
     except (OSError, EOFError, ValueError, struct.error) as exc:
         raise ReplayError(f"{replay.path.name} could not be read: {exc}") from exc
-    wanted = ["summary", *(plan.name for plan in planned)]
-    missing = [plan.describe() for plan in planned if plan.name not in ANALYZERS]
-    answer: dict[str, Any] = {
-        "status": "partial" if missing else "ok",
-        "replay": replay.describe(),
-        "results": {name: ANALYZERS[name].analyze(match) for name in wanted if name in ANALYZERS},
-    }
-    if missing:
-        answer["not_built_yet"] = missing
-    return {**answer, "limitations": [LOCAL_ONLY]}
+    if scoreboard is not None or network is not None:
+        match = dataclasses.replace(match, scoreboard=scoreboard, network=network)
+    return match
 
 
-def not_built(
-    feature: str, replay: ReplayFile, planned: Sequence[Planned], meanwhile: str
+def analyze(
+    replay: ReplayFile,
+    planned: Sequence[Planned],
+    meanwhile: str,
+    *,
+    also: Sequence[str] = (),
+    mention: Sequence[Planned] = (),
+    scoreboard: MatchDetails | None = None,
+    network: Network | None = None,
+    optional: Collection[str] = (),
 ) -> dict[str, Any]:
-    """What a replay tool answers for as long as replays cannot be read."""
-    return {
-        "status": "not_implemented",
-        "message": f"{feature} is not built yet. {UNDOCUMENTED}",
-        "replay": replay.describe(),
-        "planned": [plan.describe() for plan in planned],
-        "meanwhile": meanwhile,
-        "limitations": [LOCAL_ONLY, UNDOCUMENTED],
-    }
+    """Read a replay and run the analyses asked for, as far as they go.
+
+    "summary" always runs, then the analyzers named in also, then those of the
+    planned analyses that are built. The others are listed as not built yet,
+    with meanwhile: the tools that answer something like them today. An
+    analysis that cannot be done for this replay says why in not_available,
+    one that fails is named in failed, and the rest still run. What could not
+    be read from the file is in problems. mention lists more planned analyses
+    as not built yet without making the answer partial. scoreboard is the
+    match's saved scoreboard from tracker.gg, and network what vrfkit read from
+    the replay's network data, for the analyses that use them. optional names
+    analyses this setup cannot do for any replay, such as movement without
+    vrfkit: they say why in not_available without making the answer partial.
+    """
+    try:
+        match = load(replay, scoreboard=scoreboard, network=network)
+    except ReplayNotSupportedError as exc:
+        return unreadable(replay, str(exc), meanwhile)
+    results: dict[str, Any] = {}
+    unavailable: dict[str, str] = {}
+    failed: dict[str, str] = {}
+    for name in dict.fromkeys(["summary", *also, *(plan.name for plan in planned)]):
+        analyzer = ANALYZERS.get(name)
+        if analyzer is None:
+            continue
+        try:
+            results[name] = analyzer.analyze(match)
+        except NotAvailable as exc:
+            unavailable[name] = str(exc)
+        except Exception as exc:
+            # One analysis going wrong leaves the others standing.
+            log.exception("replay analysis %s failed", name)
+            failed[name] = f"{type(exc).__name__}: {exc}"
+    missing = [plan.describe() for plan in planned if plan.name not in ANALYZERS]
+    later = [plan.describe() for plan in mention if plan.name not in ANALYZERS]
+    partial = missing or set(unavailable) - set(optional) or failed or match.problems
+    return _shown(
+        {
+            "status": "partial" if partial else "ok",
+            "replay": replay.describe(),
+            "results": results,
+            "not_available": unavailable,
+            "failed": failed,
+            "problems": list(match.problems),
+            "not_built_yet": missing + later,
+            "meanwhile": meanwhile if missing or later else None,
+            "limitations": [LOCAL_ONLY, *match.unread],
+        }
+    )
+
+
+def unreadable(replay: ReplayFile, reason: str, meanwhile: str) -> dict[str, Any]:
+    """What a replay tool answers for a file that is not in a format the reader knows."""
+    match_id = uuid_in(replay.path.stem)
+    return _shown(
+        {
+            "status": "unreadable",
+            "message": reason,
+            "replay": replay.describe(),
+            "match_id": match_id,
+            "match_id_note": "Taken from the file's name. The game names a replay after its "
+            "match, so get_match_details takes it."
+            if match_id
+            else None,
+            "meanwhile": meanwhile,
+            "limitations": [LOCAL_ONLY],
+        }
+    )

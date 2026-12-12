@@ -1,0 +1,8 @@
+[mcp_servers.valorant-trn-stats]
+command = "uv"
+args = [
+    "--directory",
+    "/Users/davidnash/Radiantware",
+    "run",
+    "server.py",
+]

@@ -1,21 +1,35 @@
-"""Replay files: only those in the replay folder are used, and reading them waits for a reader."""
+"""Replay files: only those in the replay folder are used, and they are read as far as they go."""
 
 import asyncio
 import os
 from pathlib import Path
 
 import pytest
+import sample_replays as sample
 from mcp.server.mcpserver.exceptions import ToolError
 
 import server
+from cache import SQLiteCache
+from models import SpikeEvent
 from scraper import TrackerError, replay
+from scraper import replay_analyses as analyses
 from scraper.replay import Replay, ReplayError, ReplayEvent, ReplayNotSupportedError
 
 
 def write(folder, name, size=1_500_000, changed=None):
+    """A file with a replay's name but not its insides."""
     folder.mkdir(parents=True, exist_ok=True)
     path = folder / name
     path.write_bytes(b"\0" * size)
+    if changed is not None:
+        os.utime(path, (changed, changed))
+    return path
+
+
+def save_sample(folder, name=f"{sample.MATCH_ID}.vrf", data=None, changed=None):
+    """A replay laid out the way the game lays one out."""
+    path = folder / name
+    path.write_bytes(sample.replay() if data is None else data)
     if changed is not None:
         os.utime(path, (changed, changed))
     return path
@@ -41,11 +55,11 @@ def call(tool, **arguments):
 
 def test_replay_files_are_listed_newest_first(folder):
     write(folder, "older.vrf", changed=1_000)
-    write(folder, "newest.dem", changed=3_000)
+    write(folder, "newest.vrf", changed=3_000)
     write(folder, "middle.VRF", changed=2_000)
 
     assert [found.path.name for found in replay.find_replays(folder)] == [
-        "newest.dem",
+        "newest.vrf",
         "middle.VRF",
         "older.vrf",
     ]
@@ -54,6 +68,7 @@ def test_replay_files_are_listed_newest_first(folder):
 def test_other_files_and_folders_are_not_replays(folder):
     write(folder, "notes.txt")
     write(folder, "clip.mp4")
+    write(folder, "match.dem")
     (folder / "folder.vrf").mkdir()
 
     assert replay.find_replays(folder) == []
@@ -166,35 +181,50 @@ def test_a_url_instead_of_a_path_is_refused_as_local_only(link, folder):
         replay.open_replay(link, folder)
 
 
-def test_reading_a_replay_is_not_built_and_says_what_to_use_instead(folder):
+def test_a_file_that_is_not_a_valorant_replay_is_refused_by_the_reader(folder):
     found = replay.open_replay(str(write(folder, "match.vrf")), folder)
 
-    with pytest.raises(ReplayNotSupportedError, match="get_match_rounds"):
+    with pytest.raises(ReplayNotSupportedError, match="^match.vrf is not a VALORANT replay"):
         replay.parser.parse(found)
     assert issubclass(ReplayNotSupportedError, TrackerError)
-    assert replay.can_read() is False
 
 
 def test_the_planned_analyses_say_what_they_will_answer():
-    assert [plan.name for plan in replay.PLANNED] == ["round_state", "line_of_sight", "utility"]
+    assert [plan.name for plan in replay.PLANNED] == ["utility"]
+    assert replay.BUILT == ("rounds", "round_state", "line_of_sight", "movement")
+    assert set(replay.BUILT) <= set(replay.ANALYZERS)
     for plan in replay.PLANNED:
         described = plan.describe()
         assert described["analysis"] == plan.name
         assert described["will_answer"] and described["needs"]
 
 
-def test_listing_replays_tells_what_is_here_and_that_analysis_is_not(replays_here):
-    write(replays_here, "match.vrf", changed=1_800_000_000)
+def test_listing_replays_tells_which_match_each_one_is(replays_here):
+    save_sample(replays_here, changed=1_800_000_000)
+    write(replays_here, "match.vrf", size=100, changed=1_700_000_000)
 
     answer = call(server.list_local_replays)
 
     assert answer["meta"]["source"] == "local"
     assert answer["meta"]["is_stale"] is False
     data = answer["data"]
-    assert (data["folder"], data["count"]) == (str(replays_here), 1)
-    assert data["replays"][0]["file"] == "match.vrf"
-    assert data["analysis_available"] is False
-    assert data["limitations"] == [replay.LOCAL_ONLY, replay.UNDOCUMENTED]
+    assert (data["folder"], data["count"]) == (str(replays_here), 2)
+    first, second = data["replays"]
+    assert first["file"] == f"{sample.MATCH_ID}.vrf"
+    assert {key: first[key] for key in ("match_id", "map", "length", "recorded_at")} == {
+        "match_id": sample.MATCH_ID,
+        "map": "Haven",
+        "length": "5:00",
+        "recorded_at": "2026-11-20T19:03:12",
+    }
+    assert first["game_version"] == "13.10"
+    assert "readable" not in first
+    assert second["file"] == "match.vrf"
+    assert second["readable"] is False
+    assert second["note"] == (
+        "This file is not a VALORANT replay: it does not start the way one does."
+    )
+    assert data["limitations"] == [replay.LOCAL_ONLY]
     assert "notes" not in data
 
 
@@ -225,31 +255,147 @@ def test_listing_says_how_many_entries_were_left_out_and_why(tmp_path, replays_h
     assert data["count"] == 1
     assert data["notes"] == [
         (
-            "Left out 1 entry ending in .vrf or .dem: folders, special files, broken links, "
-            "links that go round in a circle, and links that lead out of the replay folder or "
-            "to another computer are not used."
+            "Left out 1 entry ending in .vrf: folders, special files, broken links, links that "
+            "go round in a circle, and links that lead out of the replay folder or to another "
+            "computer are not used."
         )
     ]
 
 
-def test_analysing_a_replay_answers_not_implemented_with_the_plan(replays_here):
-    path = write(replays_here, "match.vrf")
+def test_analysing_a_replay_reads_the_match_and_its_rounds(replays_here):
+    path = save_sample(replays_here)
     questions = ["Where did I die most?"]
 
     answer = call(server.analyze_replay, path=str(path), questions=questions)
 
     assert answer["meta"]["source"] == "local"
     data = answer["data"]
-    assert data["status"] == "not_implemented"
-    assert data["replay"]["file"] == "match.vrf"
+    assert data["status"] == "partial"
+    assert data["replay"]["file"] == f"{sample.MATCH_ID}.vrf"
     assert data["questions"] == questions
-    assert [plan["analysis"] for plan in data["planned"]] == [
-        "round_state",
-        "line_of_sight",
-        "utility",
-    ]
-    assert "get_match_rounds" in data["meanwhile"]
-    assert data["limitations"] == [replay.LOCAL_ONLY, replay.UNDOCUMENTED]
+    assert data["results"]["summary"] == {
+        "map": "Haven",
+        "map_size_m": {"across": 124.6, "down": 111.8},
+        "match_id": sample.MATCH_ID,
+        "length": "5:00",
+        "length_seconds": 300,
+        "recorded_at": "2026-11-20T19:03:12",
+        "game_version": "13.10",
+        "agents": ["Jett", "Sova"],
+        "rounds": 3,
+        "events": {
+            "kill": 5,
+            "round_start": 3,
+            "plant": 2,
+            "ultimate": 1,
+            "detonation": 1,
+            "defuse": 1,
+            "side_switch": 1,
+        },
+    }
+    rounds = data["results"]["rounds"]
+    assert rounds["rounds"][0] == {
+        "round": 1,
+        "started_at": "0:01",
+        "seconds": 139.0,
+        "kills": [
+            {"at": 45.0, "killer": 101, "victim": 102, "traded_after": 2.5},
+            {"at": 47.5, "killer": 103, "victim": 101},
+        ],
+        "plant_at": 79.0,
+        "detonation_at": 124.0,
+        "ultimates": 1,
+    }
+    assert rounds["rounds"][1]["defuse_at"] == 80.0
+    assert rounds["rounds"][1]["side_switch_after"] is True
+    assert rounds["rounds"][2]["seconds"] == 65.0
+    # Most kills first, then fewest deaths.
+    assert [row["character"] for row in rounds["characters"]] == [101, 102, 103, 104]
+    assert rounds["times"] == analyses.ROUND_TIMES
+    assert rounds["characters_note"] == analyses.CHARACTERS
+    assert "get_match_details" in rounds["names_note"]
+    assert data["results"]["round_state"]["teams_from"] == "who killed whom"
+    assert "get_match_details" in data["not_available"]["line_of_sight"]
+    assert "vrfkit" in data["not_available"]["movement"]
+    assert [plan["analysis"] for plan in data["not_built_yet"]] == ["utility"]
+    assert "get_match_details" in data["meanwhile"]
+    assert data["limitations"] == [replay.LOCAL_ONLY, replay.NOT_READ, replay.NO_NAMES]
+    assert "problems" not in data
+    assert "failed" not in data
+
+
+def test_each_characters_kills_deaths_and_ultimates_are_counted(replays_here):
+    save_sample(replays_here)
+
+    data = call(server.analyze_replay, path=f"{sample.MATCH_ID}.vrf")["data"]
+
+    rows = {row["character"]: row for row in data["results"]["rounds"]["characters"]}
+    assert rows == {
+        101: {
+            "character": 101,
+            "team": "Team 1",
+            "kills": 1,
+            "deaths": 1,
+            "first_kills": 1,
+            "first_deaths": 0,
+            "deaths_traded": 0,
+            "trade_kills": 0,
+            "multi_kills": 0,
+            "double_kills": 0,
+            "triple_kills": 0,
+            "quadra_kills": 0,
+            "aces": 0,
+            "ultimates": 0,
+        },
+        102: {
+            "character": 102,
+            "team": "Team 2",
+            "kills": 1,
+            "deaths": 1,
+            "first_kills": 1,
+            "first_deaths": 1,
+            "deaths_traded": 1,
+            "trade_kills": 0,
+            "multi_kills": 0,
+            "double_kills": 0,
+            "triple_kills": 0,
+            "quadra_kills": 0,
+            "aces": 0,
+            "ultimates": 0,
+        },
+        103: {
+            "character": 103,
+            "team": "Team 2",
+            "kills": 1,
+            "deaths": 1,
+            "first_kills": 0,
+            "first_deaths": 1,
+            "deaths_traded": 0,
+            "trade_kills": 1,
+            "multi_kills": 0,
+            "double_kills": 0,
+            "triple_kills": 0,
+            "quadra_kills": 0,
+            "aces": 0,
+            "ultimates": 1,
+        },
+        104: {
+            "character": 104,
+            "team": "Team 1",
+            "kills": 1,
+            "deaths": 2,
+            "first_kills": 1,
+            "first_deaths": 1,
+            "deaths_traded": 0,
+            "trade_kills": 0,
+            "multi_kills": 0,
+            "double_kills": 0,
+            "triple_kills": 0,
+            "quadra_kills": 0,
+            "aces": 0,
+            "ultimates": 0,
+        },
+    }
 
 
 def test_analysing_without_questions_returns_an_empty_list(replays_here):
@@ -258,16 +404,227 @@ def test_analysing_without_questions_returns_an_empty_list(replays_here):
     assert call(server.analyze_replay, path="match.vrf")["data"]["questions"] == []
 
 
-def test_utility_effectiveness_names_the_questions_it_will_answer(replays_here):
-    path = write(replays_here, "match.vrf")
+def test_utility_effectiveness_reads_the_match_and_names_what_it_will_answer(replays_here):
+    path = save_sample(replays_here)
 
     data = call(server.get_utility_effectiveness, path=str(path))["data"]
 
-    assert data["status"] == "not_implemented"
-    assert [plan["analysis"] for plan in data["planned"]] == ["utility"]
-    answers = " ".join(data["planned"][0]["will_answer"])
+    assert data["status"] == "partial"
+    assert list(data["results"]) == ["summary"]
+    assert data["results"]["summary"]["events"]["ultimate"] == 1
+    assert [plan["analysis"] for plan in data["not_built_yet"]] == ["utility"]
+    answers = " ".join(data["not_built_yet"][0]["will_answer"])
     assert "flashes blinded an enemy" in answers
     assert "followed by a kill" in answers
+    assert "ability_casts" in data["meanwhile"]
+
+
+@pytest.mark.parametrize("tool", [server.analyze_replay, server.get_utility_effectiveness])
+def test_a_file_that_is_not_a_replay_is_answered_as_unreadable(tool, replays_here):
+    write(replays_here, f"{sample.MATCH_ID}.vrf")
+
+    data = call(tool, path=f"{sample.MATCH_ID}.vrf")["data"]
+
+    assert data["status"] == "unreadable"
+    assert data["message"] == (
+        f"{sample.MATCH_ID}.vrf is not a VALORANT replay: it does not start the way one does."
+    )
+    assert data["match_id"] == sample.MATCH_ID
+    assert "get_match_details takes it" in data["match_id_note"]
+    assert data["meanwhile"]
+    assert data["limitations"] == [replay.LOCAL_ONLY]
+    assert "results" not in data
+
+
+def test_an_unreadable_file_without_a_match_in_its_name_gives_no_match_id(replays_here):
+    write(replays_here, "match.vrf")
+
+    data = call(server.analyze_replay, path="match.vrf")["data"]
+
+    assert data["status"] == "unreadable"
+    assert "match_id" not in data
+    assert "match_id_note" not in data
+
+
+def test_what_could_not_be_read_is_named_and_the_rest_still_answers(replays_here):
+    save_sample(replays_here, "cut.vrf", data=sample.replay(tail=b"\1\2\3"))
+
+    data = call(server.analyze_replay, path="cut.vrf")["data"]
+
+    assert data["status"] == "partial"
+    assert data["problems"] == [
+        (
+            "The file ends with 3 bytes that are not a whole chunk, the way a replay that was "
+            "cut short does."
+        )
+    ]
+    assert data["results"]["summary"]["rounds"] == 3
+
+
+class Broken:
+    name = "rounds"
+
+    def analyze(self, match):
+        raise RuntimeError("went wrong")
+
+
+def test_an_analysis_that_fails_leaves_the_others_standing(replays_here, monkeypatch):
+    monkeypatch.setitem(replay.ANALYZERS, "rounds", Broken())
+    save_sample(replays_here)
+
+    data = call(server.analyze_replay, path=f"{sample.MATCH_ID}.vrf")["data"]
+
+    assert data["status"] == "partial"
+    assert data["failed"] == {"rounds": "RuntimeError: went wrong"}
+    assert data["results"]["summary"]["map"] == "Haven"
+    assert "rounds" not in data["results"]
+
+
+def test_events_are_placed_in_the_round_they_happened_in(folder):
+    timeline = (
+        ("characterDeath", 500, (7, 8)),
+        ("roundStarted", 1_000, (0,)),
+        ("roundStarted", 1_200, (0,)),
+        ("characterDeath", 30_000, (0, 9)),
+        ("roundStarted", 60_000, (1,)),
+        ("characterDeath", 61_000, (9, 7)),
+    )
+    path = save_sample(folder, "m.vrf", data=sample.replay(timeline=timeline))
+
+    match = replay.parser.parse(replay.open_replay(str(path), folder))
+
+    assert [(event.round, event.time, event.kind) for event in match.events] == [
+        (None, 0.5, "kill"),
+        (1, 0.0, "round_start"),
+        (1, 0.2, "round_start"),
+        (1, 29.0, "kill"),
+        (2, 0.0, "round_start"),
+        (2, 1.0, "kill"),
+    ]
+    assert replay.Summary().analyze(match)["rounds"] == 2
+    rounds = replay.Rounds().analyze(match)
+    assert [row["round"] for row in rounds["rounds"]] == [1, 2]
+    # 0 is no one: the death had no killer, and it was still the round's first death.
+    assert rounds["rounds"][0]["kills"] == [{"at": 29.0, "victim": 9}]
+    assert rounds["rounds"][1]["seconds"] == 240.0
+    assert rounds["characters"] == [
+        {
+            "character": 9,
+            "team": "Team 2",
+            "kills": 1,
+            "deaths": 1,
+            "first_kills": 1,
+            "first_deaths": 1,
+            "deaths_traded": 0,
+            "trade_kills": 0,
+            "multi_kills": 0,
+            "double_kills": 0,
+            "triple_kills": 0,
+            "quadra_kills": 0,
+            "aces": 0,
+            "ultimates": 0,
+        },
+        {
+            "character": 7,
+            "team": "Team 1",
+            "kills": 0,
+            "deaths": 1,
+            "first_kills": 0,
+            "first_deaths": 1,
+            "deaths_traded": 0,
+            "trade_kills": 0,
+            "multi_kills": 0,
+            "double_kills": 0,
+            "triple_kills": 0,
+            "quadra_kills": 0,
+            "aces": 0,
+            "ultimates": 0,
+        },
+    ]
+
+
+def test_kills_whose_numbers_could_not_be_read_still_count_in_their_round(folder):
+    odd = sample.event("characterDeath", 5_000, body=b"\0" * 8)
+    data = sample.replay(
+        timeline=(("roundStarted", 1_000, (0,)),),
+        tail=sample.chunk(sample.vrf.EVENT, odd),
+    )
+    path = save_sample(folder, "m.vrf", data=data)
+
+    match = replay.parser.parse(replay.open_replay(str(path), folder))
+    rounds = replay.Rounds().analyze(match)
+
+    assert rounds["rounds"][0]["kills"] == [{"at": 4.0}]
+    assert "characters" not in rounds
+    assert "laid out differently" in match.problems[0]
+
+
+def test_a_replay_with_no_header_says_what_it_does_know(folder):
+    data = sample.info() + sample.chunk(sample.vrf.EVENT, sample.event("roundStarted", 1_000, (0,)))
+    path = save_sample(folder, "m.vrf", data=data)
+
+    match = replay.parser.parse(replay.open_replay(str(path), folder))
+
+    assert match.map is None
+    assert match.about == {
+        "match_id": sample.MATCH_ID,
+        "length": "5:00",
+        "length_seconds": 300,
+        "recorded_at": "2026-11-20T19:03:12",
+    }
+    assert match.problems == (
+        "The file has no header, so its map, game version and agents are not known.",
+    )
+
+
+def test_a_level_not_known_here_is_given_as_the_file_names_it(folder):
+    head = sample.header(levels=("/Game/Maps/Newplace/Newplace",))
+    path = save_sample(folder, "m.vrf", data=sample.replay(head=head))
+
+    match = replay.parser.parse(replay.open_replay(str(path), folder))
+
+    assert match.map == "Newplace"
+    assert match.about["level"] == "/Game/Maps/Newplace/Newplace"
+
+
+def test_the_match_id_falls_back_to_the_files_own_name(folder):
+    start = sample.info(name="Match")
+    head = sample.header(game_data=())
+    path = save_sample(
+        folder, f"{sample.MATCH_ID.upper()}.vrf", data=sample.replay(start=start, head=head)
+    )
+
+    match = replay.parser.parse(replay.open_replay(str(path), folder))
+
+    assert match.about["match_id"] == sample.MATCH_ID
+
+
+def test_listing_looks_inside_only_the_files_it_shows(replays_here, monkeypatch):
+    for number in range(30):
+        write(replays_here, f"match-{number:02}.vrf", size=10, changed=1_800_000_000 + number)
+    looked = []
+    real = replay.look_inside
+    monkeypatch.setattr(replay, "look_inside", lambda file: looked.append(file) or real(file))
+    monkeypatch.setattr(server, "ANSWER_BUDGET", 2_000)
+
+    data = call(server.list_local_replays, limit=30)["data"]
+
+    assert 0 < len(data["replays"]) < 30
+    assert len(looked) == len(data["replays"]) + 1
+
+
+def test_a_listed_file_that_cannot_be_opened_says_so(replays_here, monkeypatch):
+    save_sample(replays_here)
+
+    def refuse(path):
+        raise PermissionError(13, "Permission denied")
+
+    monkeypatch.setattr(sample.vrf, "peek", refuse)
+
+    row = call(server.list_local_replays)["data"]["replays"][0]
+
+    assert row["readable"] is False
+    assert row["note"] == "This file could not be read: Permission denied"
 
 
 @pytest.mark.parametrize("tool", [server.analyze_replay, server.get_utility_effectiveness])
@@ -620,25 +977,23 @@ def test_a_plugged_in_reader_is_used_and_the_planned_analyses_are_named(replays_
     monkeypatch.setattr(replay, "parser", Reader())
     write(replays_here, "match.vrf")
 
-    listed = call(server.list_local_replays)["data"]
     data = call(server.analyze_replay, path="match.vrf")["data"]
 
-    assert listed["analysis_available"] is True
-    assert listed["limitations"] == [replay.LOCAL_ONLY]
     assert data["status"] == "partial"
-    assert data["results"] == {
-        "summary": {
-            "map": "Split",
-            "players": ["Brim Stone#TST", "Jett Lag#0001"],
-            "rounds": 2,
-            "events": {"kill": 2, "plant": 1},
-        }
+    assert data["results"]["summary"] == {
+        "map": "Split",
+        "map_size_m": {"across": 111.9, "down": 119.1},
+        "players": ["Brim Stone#TST", "Jett Lag#0001"],
+        "rounds": 2,
+        "events": {"kill": 2, "plant": 1},
     }
-    assert [plan["analysis"] for plan in data["not_built_yet"]] == [
-        "round_state",
-        "line_of_sight",
-        "utility",
+    assert data["results"]["rounds"]["rounds"] == [
+        {"round": 1, "kills": [{"at": 12.5}], "plant_at": 40.0},
+        {"round": 2, "kills": [{"at": 8.0}]},
     ]
+    assert data["limitations"] == [replay.LOCAL_ONLY]
+    assert set(data["not_available"]) == {"round_state", "line_of_sight", "movement"}
+    assert [plan["analysis"] for plan in data["not_built_yet"]] == ["utility"]
 
 
 def test_an_analyzer_runs_once_it_is_built(replays_here, monkeypatch):
@@ -756,3 +1111,40 @@ def test_a_file_in_the_folder_written_in_other_capitals_is_still_in_it(folder):
     opened = replay.open_replay(str(folder).upper() + "/MATCH.VRF", folder)
 
     assert opened.size_bytes == 1_500_000
+
+
+def test_round_numbers_that_go_down_are_counted_in_order_instead(folder):
+    timeline = (
+        ("roundStarted", 1_000, (0,)),
+        ("roundStarted", 60_000, (2,)),
+        ("roundStarted", 120_000, (1,)),
+    )
+    path = save_sample(folder, "m.vrf", data=sample.replay(timeline=timeline))
+
+    match = replay.parser.parse(replay.open_replay(str(path), folder))
+
+    assert [event.round for event in match.events if event.kind == "round_start"] == [1, 2, 3]
+    assert match.problems == ()
+
+
+@pytest.mark.parametrize("detailed", [False, True])
+def test_match_rounds_leave_out_positions_and_view_angles(tmp_path, monkeypatch, detailed):
+    board = sample.scoreboard()
+    board.round_log[0].plant = SpikeEvent(
+        by=sample.CEE,
+        site="B",
+        time=50.0,
+        pos=list(sample.B_SITE),
+        spots=[sample.stand(sample.CEE, sample.B_SITE, 0.0)],
+    )
+    monkeypatch.setattr(server, "cache", SQLiteCache(tmp_path / "cache.sqlite3"))
+    key = {"id": sample.MATCH_ID, "v": server.CACHE_VERSION}
+    asyncio.run(server.cache.set("match", board.dump(), 3600, "", key))
+
+    data = call(server.get_match_rounds, match_id_or_url=sample.MATCH_ID, detailed=detailed)
+
+    first = data["data"]["rounds"][0]
+    assert [kill["killer"] for kill in first["kills"]] == [sample.ACE, sample.CEE]
+    assert all("victim_pos" not in kill and "spots" not in kill for kill in first["kills"])
+    assert first["plant"]["site"] == "B"
+    assert "pos" not in first["plant"] and "spots" not in first["plant"]
